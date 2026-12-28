@@ -741,6 +741,14 @@ tr.row{cursor:pointer}tr.row:hover td{background:#1d2c24}
 .vo.part{background:#1b2a22}
 .vo b{font-weight:600}
 .vo u{text-decoration:none;color:var(--dim);margin-left:auto;white-space:nowrap;font-size:10.5px}
+.trh td{background:#17241d;padding:7px 9px}
+.trh div,.vh{display:flex;gap:7px;align-items:center;font-size:11px}
+.trh em,.vh em{margin-left:auto;font-style:normal;color:var(--dim);font-size:10.5px;white-space:nowrap}
+.trh small{display:block;color:var(--dim);font-size:10px;margin-top:3px;line-height:1.4}
+.vh{padding:6px 9px;border-top:1px solid #1f2d26;background:#17241d}
+.trt{font-size:10px;font-weight:700;white-space:nowrap}
+.ctl .lgt{color:var(--dim);margin-bottom:2px}
+.ctl .lg span{width:10px!important;height:10px!important;border-radius:50%!important}
 .note{font-size:11px;color:var(--dim);line-height:1.65;margin-top:8px;border-top:1px solid var(--line);padding-top:12px}
 /* gerenciar OS e aeronaves */
 .campo{padding:9px 10px;border-top:1px solid #1f2d26}
@@ -805,8 +813,8 @@ textarea{resize:vertical;min-height:62px;font-size:11px;line-height:1.45}
 </style></head><body>
 <div id="wrap"><div id="map"></div><aside id="side">
 <h1>Plano de voo</h1>
-<p class="sub">Usina São Luiz — adubação de cobertura, tratamento único.<br>
-Pista fixa. A sobra de cada carga abre a OS seguinte; a sequência só muda quando você muda.</p>
+<p class="sub">Usina São Luiz — cada cor é um tratamento (mesmos produtos e doses).<br>
+Pista fixa. A sobra de uma carga só abre a próxima OS do mesmo tratamento; a sequência só muda quando você muda.</p>
 <div class="kpis">
  <div class="kpi"><b id="kHa">—</b><span>hectares</span></div>
  <div class="kpi"><b id="kVo">—</b><span>voos</span></div>
@@ -891,8 +899,13 @@ let AV=[], SEL=null, MIN=30, aba='S';
 const validaOS=o=>!!(o&&isFinite(o.os)&&isFinite(o.ha)&&o.ha>0&&isFinite(o.lat)&&isFinite(o.lon));
 const validaAv=a=>!!(a&&a.id&&Array.isArray(a.lista)&&a.cap>0);
 /* kml = área total da OS; ha = o que ainda falta aplicar (pode ser menor depois de "Tirar do plano o que já foi aplicado") */
+/* prod = receita da OS (produtos e doses por ha), trat/envio = nomes vindos do Acompanhamento ou do PDF */
+const limpaProd=p=>Array.isArray(p)?p.filter(x=>x&&x.nome).map(x=>({nome:String(x.nome),
+  dose:x.dose==null||!isFinite(x.dose)?null:+x.dose,un:String(x.un||'')})):[];
 const limpaOS=o=>Object.assign({os:+o.os,fz:o.fz||('OS '+o.os),cu:o.cu||o.fz||('OS '+o.os),ha:+o.ha,lat:+o.lat,lon:+o.lon},
-  isFinite(o.kml)&&o.kml>0?{kml:+o.kml}:{});
+  isFinite(o.kml)&&o.kml>0?{kml:+o.kml}:{},
+  limpaProd(o.prod).length?{prod:limpaProd(o.prod)}:{},
+  o.trat?{trat:String(o.trat)}:{},o.envio?{envio:String(o.envio)}:{});
 function estadoPadrao(){
   AV=[{id:'a1',nome:'Avião 1',cap:63,cor:CORES[0],lista:PADRAO.map(o=>Object.assign({},o))}];SEL='a1';}
 function guarda(){try{localStorage.setItem(CHAVE,JSON.stringify({v:2,sel:SEL,min:MIN,
@@ -981,14 +994,62 @@ function ordenarLote(novos,existentes,cap){
   const ult=existentes[existentes.length-1],inv=b.slice().reverse();
   return dOS(ult,inv[0])<dOS(ult,b[0])?inv:b;
 }
-function recalcula(){AV.forEach(a=>{a.voos=planejar(a.lista,a.cap,MIN);a.km=somaKm(a.voos);
+/* ---------- tratamentos: mesma receita (mesmos produtos e mesmas doses) = mesmo tratamento ---------- */
+const CORES_TR=['#ffd23f','#4cc9f0','#ff8fab','#b8f060','#c4a8ff','#ffa94d','#5eead4','#f87171','#e879f9',
+  '#93c5fd','#fde68a','#a3e635','#fb923c','#f0abfc'];
+let REC=new Map(),TR=new Map();
+function leAcomp(){REC=new Map();try{const v=JSON.parse(localStorage.getItem('usl_acomp')||'[]');
+  if(Array.isArray(v))v.forEach(x=>REC.set(+x.os,x));}catch(e){}}
+const semAc=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+/* a receita vem do Acompanhamento; se a OS não estiver lá, da que veio no PDF */
+function receita(o){const c=REC.get(o.os),pc=c?limpaProd(c.produtos):[];
+  return {prod:pc.length?pc:(o.prod||[]),trat:(c&&c.trat)||o.trat||'',envio:(c&&c.envio)||o.envio||''};}
+function chaveTr(o){const p=receita(o).prod;if(!p.length)return 'os:'+o.os;
+  return p.map(x=>semAc(x.nome)+'|'+(x.dose==null?'':Math.round(x.dose*10000)/10000)+'|'+semAc(x.un)).sort().join(';');}
+const doseTxt=d=>(+d).toLocaleString('pt-BR',{maximumFractionDigits:4});
+const prodTxt=p=>p.map(x=>(x.nome+(x.dose!=null?' '+doseTxt(x.dose)+' '+(x.un||''):'')).trim()).join(' + ');
+const trDe=o=>TR.get(chaveTr(o))||{nome:'OS '+o.os,cor:CORES_TR[0],prod:[],curto:'',os:[o.os]};
+const corOS=o=>trDe(o).cor;
+function montaTr(){
+  leAcomp();TR=new Map();
+  AV.forEach(a=>a.lista.forEach(o=>{const k=chaveTr(o),r=receita(o);
+    if(!TR.has(k))TR.set(k,{k,cor:CORES_TR[TR.size%CORES_TR.length],prod:r.prod,nomes:[],os:[],semRec:!r.prod.length});
+    const t=TR.get(k);t.os.push(o.os);
+    const nm=r.trat?r.trat+(r.envio?' · '+r.envio:''):'';
+    if(nm&&!t.nomes.includes(nm))t.nomes.push(nm);}));
+  const vistos={};
+  TR.forEach(t=>{t.nome=t.semRec?'OS '+t.os[0]+' (sem receita)':(t.nomes.join(' / ')||'Receita sem nome');
+    t.curto=t.semRec?'':[...new Set(t.nomes.map(n=>n.split(' · ')[0]))].join('/');
+    vistos[t.nome]=(vistos[t.nome]||0)+1;if(vistos[t.nome]>1)t.nome+=' ('+vistos[t.nome]+')';});
+}
+/* OS do mesmo tratamento ficam juntas na sequência, na ordem em que cada tratamento aparece */
+function agrupa(lista){const ord=[],m=new Map();
+  lista.forEach(o=>{const k=chaveTr(o);if(!m.has(k)){m.set(k,[]);ord.push(k);}m.get(k).push(o);});
+  return ord.flatMap(k=>m.get(k));}
+const blocos=lista=>{const b=[];lista.forEach(o=>{const k=chaveTr(o),u=b[b.length-1];
+  if(u&&u.k===k)u.o.push(o);else b.push({k,o:[o]});});return b;};
+/* os voos não misturam tratamentos: a sobra do avião só abre a próxima OS com a mesma receita */
+function recalcula(){montaTr();AV.forEach(a=>{a.lista=agrupa(a.lista);
+  a.voos=blocos(a.lista).flatMap(b=>planejar(b.o,a.cap,MIN).map(v=>[v[0],v[1],b.k]));a.km=somaKm(a.voos);
   a.ha=a.lista.reduce((s,o)=>s+o.ha,0);});}
+const nVoosTr=(a,k)=>a.voos.filter(v=>v[2]===k).length;
+function cabTr(a,o,k,cols){if(k&&chaveTr(a.lista[k-1])===chaveTr(o))return '';
+  const t=trDe(o),key=chaveTr(o),os=a.lista.filter(x=>chaveTr(x)===key),nv=nVoosTr(a,key);
+  return `<tr class="trh"><td colspan="${cols}"><div><span class="dot" style="background:${t.cor}"></span><b>${esc(t.nome)}</b>`+
+    `<em>${os.length} OS · ${br(os.reduce((s,x)=>s+x.ha,0),2)} ha · ${nv} voo${nv===1?'':'s'}</em></div>`+
+    `${t.prod.length?`<small>${esc(prodTxt(t.prod))}</small>`:''}</td></tr>`;}
+function cabVoo(a,key){const t=TR.get(key)||{nome:'',cor:a.cor},nv=nVoosTr(a,key);
+  return `<div class="vh"><span class="dot" style="background:${t.cor}"></span><b>${esc(t.nome)}</b><em>${nv} voo${nv===1?'':'s'}</em></div>`;}
 const avPorId=id=>AV.find(a=>a.id===id);
 const todasOS=()=>AV.flatMap(a=>a.lista);
 function acha(os){for(const a of AV){const i=a.lista.findIndex(o=>o.os===os);if(i>=0)return {a,i,o:a.lista[i]};}return null;}
 function removeOS(os){const r=acha(os);if(r)r.a.lista.splice(r.i,1);}
+/* subir/descer: dentro do tratamento troca com a vizinha; na divisa, o tratamento inteiro troca de lugar com o vizinho */
 function moveOS(os,d){const r=acha(os);if(!r)return;const j=r.i+d,l=r.a.lista;
-  if(j<0||j>=l.length)return;[l[r.i],l[j]]=[l[j],l[r.i]];}
+  if(j<0||j>=l.length)return;
+  if(chaveTr(l[j])===chaveTr(l[r.i])){[l[r.i],l[j]]=[l[j],l[r.i]];return;}
+  const b=blocos(l),bi=b.findIndex(x=>x.k===chaveTr(l[r.i])),bj=bi+d;
+  if(bj<0||bj>=b.length)return;[b[bi],b[bj]]=[b[bj],b[bi]];r.a.lista=b.flatMap(x=>x.o);}
 function paraAviao(os,idDest){const r=acha(os),d=avPorId(idDest);if(!r||!d||d===r.a)return;
   const [o]=r.a.lista.splice(r.i,1);d.lista.push(o);}
 function addLote(av,novos){av.lista.push(...ordenarLote(novos,av.lista,av.cap));}
@@ -1060,17 +1121,17 @@ function desenha(){
   AV.forEach(a=>{
     a.lista.forEach(o=>{const w=Math.min(10,2.4+o.ha/a.cap*.8);
       L.polyline([PISTA,[o.lat,o.lon]],{color:'#000',weight:w+3,opacity:.4}).addTo(viagens);
-      L.polyline([PISTA,[o.lat,o.lon]],{color:a.cor,weight:w,opacity:.85})
-        .bindTooltip(`${esc(a.nome)} · OS ${o.os} · ${Math.ceil(o.ha/a.cap)} voos · ${br(dPista(o))} km`,{sticky:true}).addTo(viagens);
-      L.circle([o.lat,o.lon],{radius:Math.sqrt(o.ha*10000/Math.PI),color:a.cor,weight:1.2,
-        fillColor:a.cor,fillOpacity:.15}).addTo(areas);});
+      L.polyline([PISTA,[o.lat,o.lon]],{color:corOS(o),weight:w,opacity:.85})
+        .bindTooltip(`${esc(a.nome)} · OS ${o.os} · ${esc(trDe(o).nome)} · ${br(dPista(o))} km`,{sticky:true}).addTo(viagens);
+      L.circle([o.lat,o.lon],{radius:Math.sqrt(o.ha*10000/Math.PI),color:corOS(o),weight:1.2,
+        fillColor:corOS(o),fillOpacity:.15}).addTo(areas);});
     if(a.lista.length>1)L.polyline(a.lista.map(o=>[o.lat,o.lon]),
       {color:a.cor,weight:1.6,opacity:.75,dashArray:'5 7'}).addTo(corrente);
     a.lista.forEach((o,k)=>{const s=raioMk(o,a)*2;
       const m=L.marker([o.lat,o.lon],{zIndexOffset:500,icon:L.divIcon({className:'',
-        html:`<div class="mk" style="width:${s}px;height:${s}px;background:${a.cor}">${k+1}</div>`,
+        html:`<div class="mk" style="width:${s}px;height:${s}px;background:${corOS(o)}">${k+1}</div>`,
         iconSize:[s,s],iconAnchor:[s/2,s/2]})}).addTo(map);
-      m.bindPopup(`<b>${esc(a.nome)} · ${k+1}º — OS ${o.os}</b><br>${esc(o.fz)}<br>${br(o.ha,2)} ha · ${br(o.ha/a.cap,2)} voos<br>${br(dPista(o))} km da pista`);
+      m.bindPopup(`<b>${esc(a.nome)} · ${k+1}º — OS ${o.os}</b><br>${esc(o.fz)}<br>Tratamento: ${esc(trDe(o).nome)}<br>${br(o.ha,2)} ha · ${br(o.ha/a.cap,2)} voos<br>${br(dPista(o))} km da pista`);
       marcas[o.os]=m;});
   });
   poeRotulos();
@@ -1088,7 +1149,7 @@ function poeRotulos(){
   const itens=[{l1:'PISTA',l2:'',cor:'#ff5c39',mx:pp.x,my:pp.y,mr:10}];
   todos.forEach(q=>{const c=map.latLngToContainerPoint([q.o.lat,q.o.lon]),r=raioMk(q.o,q.a);
     marcs.push({x:c.x,y:c.y,r});
-    itens.push({l1:'OS '+q.o.os,l2:q.o.cu||q.o.fz,cor:q.a.cor,mx:c.x,my:c.y,mr:r});});
+    itens.push({l1:'OS '+q.o.os+(trDe(q.o).curto?' · '+trDe(q.o).curto:''),l2:q.o.cu||q.o.fz,cor:corOS(q.o),mx:c.x,my:c.y,mr:r});});
   itens.forEach(it=>{const m=medeRot(it.l1,it.l2,false);it.w=m.w;it.h=m.h;});
   const pos=colocaRot(itens,marcs,W,H);
   itens.forEach((it,i)=>{
@@ -1125,8 +1186,8 @@ map.on('moveend zoomend',()=>{if(marcado.cR)poeRotulos();});
 function enquadra(){const o=todasOS();if(!o.length)return;
   map.fitBounds(L.latLngBounds([PISTA,...o.map(x=>[x.lat,x.lon])]).pad(.14));}
 function pintaLegenda(){const e=document.getElementById('leg');if(!e)return;
-  e.innerHTML=AV.length>1?'<hr>'+AV.map(a=>
-    `<div class="lg"><span style="background:${a.cor}"></span>${esc(a.nome)} · ${capTxt(a.cap)} ha</div>`).join(''):'';}
+  e.innerHTML=TR.size?'<hr><div class="lgt">Cor = tratamento</div>'+[...TR.values()].map(t=>
+    `<div class="lg" title="${esc(prodTxt(t.prod))}"><span style="background:${t.cor}"></span>${esc(t.nome)} · ${t.os.length} OS</div>`).join(''):'';}
 
 /* ---------- painéis ---------- */
 const alvo=document.getElementById('conteudo');
@@ -1137,7 +1198,8 @@ function pintaTopo(){
   document.getElementById('kVo').textContent=V;
   document.getElementById('kKm').textContent=Math.round(K)+' km';
   document.getElementById('rodape').textContent=
-   `Cada voo sai da pista (${PISTA_TXT}) e volta a ela; o que sobra no avião abre a OS seguinte da sequência da mesma aeronave. `+
+   `Cada voo sai da pista (${PISTA_TXT}) e volta a ela; o que sobra no avião abre a OS seguinte da mesma aeronave e do mesmo tratamento. `+
+   `Tratamento é a receita: mesmos produtos e mesmas doses. Receita diferente nunca divide voo, e cada cor no mapa é um tratamento. `+
    `A ordem é a que você definiu: concluir ou remover uma OS não muda a ordem das demais. `+
    `Distâncias em linha reta até o centro de cada OS, ida e volta, sem as manobras dentro do talhão. `+
    `Os dois últimos voos de cada aeronave só são repartidos em partes iguais quando o último ficaria abaixo de ${capTxt(MIN)} ha.`;
@@ -1145,8 +1207,8 @@ function pintaTopo(){
 function seqView(){
   if(!todasOS().length){alvo.innerHTML='<div class="sec"><div class="campo">Nenhuma OS na lista. Abra a aba “OS e aeronaves” para adicionar.</div></div>';return;}
   alvo.innerHTML=AV.map(a=>`<div class="sec">${cab(a,`${capTxt(a.cap)} ha/voo · ${a.lista.length} OS · ${a.voos.length} voos · ${Math.round(a.km)} km`)}`+
-    (a.lista.length?`<table><tbody>`+a.lista.map((o,k)=>`<tr class="row" data-os="${o.os}">
-      <td><div class="n" style="background:${a.cor}">${k+1}</div></td>
+    (a.lista.length?`<table><tbody>`+a.lista.map((o,k)=>`${cabTr(a,o,k,5)}<tr class="row" data-os="${o.os}">
+      <td><div class="n" style="background:${corOS(o)}">${k+1}</div></td>
       <td class="os">OS ${o.os}<span class="fz">${esc(o.fz)}</span></td>
       <td class="num">${br(o.ha,2)}<small>ha</small></td>
       <td class="num">${br(o.ha/a.cap,2)}<small>voos</small></td>
@@ -1158,7 +1220,7 @@ function seqView(){
 function vooView(){
   if(!todasOS().length){alvo.innerHTML='<div class="sec"><div class="campo">Nenhuma OS na lista.</div></div>';return;}
   alvo.innerHTML=AV.map(a=>`<div class="sec">${cab(a,`${capTxt(a.cap)} ha/voo · ${a.voos.length} voos · ${Math.round(a.km)} km`)}`+
-    (a.voos.length?a.voos.map(([bl,km],n)=>`<div class="vo${bl.length>1?' part':''}"${bl.length>1?` style="box-shadow:inset 2px 0 0 ${a.cor}"`:''}><i>${n+1}</i>
+    (a.voos.length?a.voos.map(([bl,km,key],n)=>`${!n||a.voos[n-1][2]!==key?cabVoo(a,key):''}<div class="vo${bl.length>1?' part':''}" style="box-shadow:inset 3px 0 0 ${(TR.get(key)||a).cor}"><i>${n+1}</i>
       <b>${bl.map(b=>`OS ${b[0]} <span style="color:var(--dim)">${br(b[1],2)} ha</span>`).join(' + ')}</b>
       <u>${br(km)} km</u></div>`).join('')
       :'<div class="campo" style="color:var(--dim);font-size:11.5px">Sem OS nesta aeronave.</div>')+`</div>`).join('');
@@ -1239,7 +1301,7 @@ function repintaOS(){
   /* OS de cada aeronave */
   sl.innerHTML=AV.map(a=>`<div class="sec" data-av="${a.id}">${cab(a,`${a.lista.length} OS · ${br(a.ha,2)} ha`)}`+
     (a.lista.length?a.lista.map((o,i)=>`<div class="it2" data-os="${o.os}">
-      <div class="l1"><span class="n" style="background:${a.cor}">${i+1}</span><b>OS ${o.os}</b><span class="fzs">${esc(o.cu||o.fz)}</span></div>
+      <div class="l1"><span class="n" style="background:${corOS(o)}">${i+1}</span><b>OS ${o.os}</b>${trDe(o).curto?`<span class="trt" style="color:${corOS(o)}">${esc(trDe(o).curto)}</span>`:''}<span class="fzs">${esc(o.cu||o.fz)}</span></div>
       <div class="l2">
         <button class="ib up" title="Subir na sequência" ${i?'':'disabled'}>↑</button>
         <button class="ib dn" title="Descer na sequência" ${i<a.lista.length-1?'':'disabled'}>↓</button>
@@ -1266,7 +1328,7 @@ function repintaOS(){
   });
   sl.querySelectorAll('.otim').forEach(b=>b.onclick=()=>{
     const a=avPorId(b.closest('[data-av]').dataset.av);
-    a.lista=melhorOrdem(a.lista,a.cap);guarda();atualiza();});
+    a.lista=blocos(a.lista).flatMap(b=>melhorOrdem(b.o,a.cap));guarda();atualiza();});
   document.getElementById('bPad').onclick=()=>{estadoPadrao();guarda();atualiza();enquadra();};
   document.getElementById('bLimpa').onclick=()=>{AV.forEach(a=>{a.lista=[];});guarda();atualiza();};
 }
@@ -1281,8 +1343,18 @@ function extrai(t){
   const cu=fz.split(' + ').map(x=>x.replace(/^\d{3}\s*-\s*/,'')
     .replace(/^(Fazenda|Faz\.?|S[íi]tio|S[íi]t\.)\s+/i,'')).join(' + ');
   return {os:num?parseInt(num[1],10):NaN, fz:fz||'', cu:cu||fz||'',
-    ha:nf(kml?kml[1]:(trt?trt[1]:NaN)), lat:co?nf(co[2]):NaN, lon:co?nf(co[1]):NaN};
+    ha:nf(kml?kml[1]:(trt?trt[1]:NaN)), lat:co?nf(co[2]):NaN, lon:co?nf(co[1]):NaN,
+    prod:produtosPdf(t), trat:((t.match(/T[íi]tulo:\s*Mapa de O\.?S\.?\s*(.+?)\s+Doc\./i)||[])[1]||'').trim()};
 }
+/* produtos e doses por ha da tabela "TRATAMENTO" do PDF da OS */
+function produtosPdf(t){const num=s=>parseFloat(s.replace(/\./g,'').replace(',','.')),out=[];
+  const pa=t.search(/TRATAMENTO\s+\d+\s*-/i);if(pa<0)return out;
+  let seg=t.slice(pa);const pb=seg.search(/CODIGO|RESUMO DE INSUMOS/i);if(pb>0)seg=seg.slice(0,pb);
+  seg=seg.replace(/TRATAMENTO\s+\d+\s*-\s*[\d.,]+\s*HA\s+DOSE\s+TOTAL/gi,' ');
+  const rp=/([A-Za-zÀ-ÿ0-9(][^\n]*?)\s+(\d+(?:\.\d{3})*,\d+)\s*(L|kg|g|mL)\/ha\s+\d+(?:\.\d{3})*,\d+\s*(?:L|kg|g|mL)\b/g;let m;
+  while((m=rp.exec(seg))){const nome=m[1].trim().replace(/\s+/g,' ');
+    if(!out.some(p=>p.nome===nome))out.push({nome,dose:num(m[2]),un:m[3]});}
+  return out;}
 function avisoPdf(txt,ok){const e=document.getElementById('mPdf');
   if(e){e.innerHTML=txt;e.className='msg '+(ok?'ok':'erro');}}
 async function lePDFs(arqs){
@@ -1360,14 +1432,16 @@ const pxY=(lat,z)=>{const r=lat*Math.PI/180;
   return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*256*Math.pow(2,z);};
 function carrega(url){return new Promise(res=>{const i=new Image();i.crossOrigin='anonymous';
   i.onload=()=>res(i);i.onerror=()=>res(null);i.src=url;});}
+/* legenda da imagem: uma cor por tratamento, com o número de voos dele */
 function layLeg(avs,W){
   medidor.font='500 12px ui-sans-serif,system-ui,sans-serif';
   const it=[];let x=14,y=0,linhas=1;
-  avs.forEach(a=>{
-    const txt=`${a.nome} · ${capTxt(a.cap)} ha/voo · ${a.voos.length} voos`;
+  [...new Set(avs.flatMap(a=>a.lista.map(chaveTr)))].forEach(k=>{const t=TR.get(k);if(!t)return;
+    const nv=avs.reduce((s,a)=>s+nVoosTr(a,k),0);
+    const txt=`${t.nome} · ${nv} voo${nv===1?'':'s'}`;
     const w=16+Math.ceil(medidor.measureText(txt).width)+18;
     if(x>14&&x+w>W-14){x=14;y+=18;linhas++;}
-    it.push({x,y,txt,cor:a.cor});x+=w;});
+    it.push({x,y,txt,cor:t.cor});x+=w;});
   return {it,linhas};
 }
 async function gerar(filtro){
@@ -1377,7 +1451,7 @@ async function gerar(filtro){
   const x0=pxX(b.getWest(),z),x1=pxX(b.getEast(),z);
   const y0=pxY(b.getNorth(),z),y1=pxY(b.getSouth(),z);
   const W=Math.round(x1-x0),H=Math.round(y1-y0),RODA=26;
-  const leg=avs.length>1?layLeg(avs,W):null;
+  const leg=layLeg(avs,W);
   const TOPO=leg?73+(leg.linhas-1)*18:54;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H+TOPO+RODA;
   const g=cv.getContext('2d');
@@ -1394,11 +1468,11 @@ async function gerar(filtro){
   const mpp=156543.03392*Math.cos(PISTA[0]*Math.PI/180)/Math.pow(2,z);
   if(marcado.cA)todos.forEach(q=>{g.beginPath();
     g.arc(X(q.o.lon),Y(q.o.lat),Math.sqrt(q.o.ha*10000/Math.PI)/mpp,0,7);
-    g.fillStyle=rgba(q.a.cor,.15);g.fill();g.strokeStyle=q.a.cor;g.lineWidth=1.2;g.stroke();});
+    g.fillStyle=rgba(corOS(q.o),.15);g.fill();g.strokeStyle=corOS(q.o);g.lineWidth=1.2;g.stroke();});
   if(marcado.cV)todos.forEach(q=>{const w=Math.min(10,2.4+q.o.ha/q.a.cap*.8);
     g.beginPath();g.moveTo(X(PISTA[1]),Y(PISTA[0]));g.lineTo(X(q.o.lon),Y(q.o.lat));
     g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=w+3;g.stroke();
-    g.strokeStyle=rgba(q.a.cor,.85);g.lineWidth=w;g.stroke();});
+    g.strokeStyle=rgba(corOS(q.o),.85);g.lineWidth=w;g.stroke();});
   if(marcado.cC)avs.forEach(a=>{if(a.lista.length<2)return;g.beginPath();
     a.lista.forEach((o,k)=>k?g.lineTo(X(o.lon),Y(o.lat)):g.moveTo(X(o.lon),Y(o.lat)));
     g.setLineDash([5,7]);g.strokeStyle=rgba(a.cor,.8);g.lineWidth=1.6;g.stroke();g.setLineDash([]);});
@@ -1413,7 +1487,7 @@ async function gerar(filtro){
   const mk=[{x:X(PISTA[1]),y:Y(PISTA[0]),r:10}];
   todos.forEach(q=>{q.x=X(q.o.lon);q.y=Y(q.o.lat);q.r=raioMk(q.o,q.a);mk.push({x:q.x,y:q.y,r:q.r});});
   todos.forEach(q=>{
-    g.beginPath();g.arc(q.x,q.y,q.r,0,7);g.fillStyle=q.a.cor;g.fill();
+    g.beginPath();g.arc(q.x,q.y,q.r,0,7);g.fillStyle=corOS(q.o);g.fill();
     g.strokeStyle='#0e1511';g.lineWidth=2;g.stroke();
     g.fillStyle='#1a1300';g.font='700 '+Math.round(q.r)+'px ui-sans-serif,system-ui,sans-serif';
     g.textAlign='center';g.textBaseline='middle';g.fillText(String(q.k+1),q.x,q.y);
@@ -1427,7 +1501,7 @@ async function gerar(filtro){
   /* rótulos afastados até não se sobreporem */
   if(marcado.cR){
     const itens=[{l1:'PISTA',l2:'',cor:'#ff5c39',mx:mk[0].x,my:mk[0].y,mr:10}];
-    todos.forEach(q=>itens.push({l1:'OS '+q.o.os,l2:q.o.cu||q.o.fz,cor:q.a.cor,mx:q.x,my:q.y,mr:q.r}));
+    todos.forEach(q=>itens.push({l1:'OS '+q.o.os+(trDe(q.o).curto?' · '+trDe(q.o).curto:''),l2:q.o.cu||q.o.fz,cor:corOS(q.o),mx:q.x,my:q.y,mr:q.r}));
     itens.forEach(it=>{const m=medeRot(it.l1,it.l2,true);it.w=m.w;it.h=m.h;});
     const pos=colocaRot(itens,mk,W,H);
     itens.forEach((it,i)=>{const r=pos[i];

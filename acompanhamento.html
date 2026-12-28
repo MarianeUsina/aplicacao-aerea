@@ -450,7 +450,8 @@ $('#bPlano').onclick = async () => {
       else return semCoord.push(x.os);
     }
     const nome = x.fazenda || ('OS ' + x.os);
-    vai.push({ os: x.os, fz: nome, cu: nome, ha: r2(s.falta), kml: x.area, lat: x.lat, lon: x.lon });
+    vai.push({ os: x.os, fz: nome, cu: nome, ha: r2(s.falta), kml: x.area, lat: x.lat, lon: x.lon,
+      prod: x.produtos, trat: x.trat, envio: x.envio });
   });
   if (completou) grava();
   let r = { novas: [], ja: [], av: '' };

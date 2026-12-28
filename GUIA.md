@@ -77,6 +77,10 @@ protegidas pelo login, e não aparecem no código do GitHub.
    a área já vem preenchida com o que falta.
 4. **Plano de voo:** depois de lançar o dia, clique em **Tirar do plano o que já foi aplicado**.
    A OS concluída sai e a OS começada fica só com o que falta. Depois baixe a imagem nova.
+5. **Tratamentos no plano:** cada receita (mesmos produtos e mesmas doses) é um tratamento e tem uma cor
+   no mapa, na lista e na imagem. Os voos de tratamentos diferentes nunca se misturam: a sobra de uma carga
+   só abre a próxima OS do mesmo tratamento. Se uma OS tiver um produto ou uma dose diferente, já é outro
+   tratamento. A receita vem do Acompanhamento (ou do PDF da OS, se ela não estiver lá).
 
 ## 6. Dia a dia
 
