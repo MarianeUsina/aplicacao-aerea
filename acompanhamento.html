@@ -29,8 +29,9 @@
 </script>
 <title>Acompanhamento geral</title>
 <style>
-:root{--bg:#0e1511;--panel:#15201a;--panel2:#1b2922;--line:#2a3a30;--line2:#3c5146;--txt:#e8f0ea;--dim:#9db0a4;
-  --ac:#ffd23f;--ok:#5fd68a;--warn:#ffb547;--err:#ff6b5b;--blue:#8fd0ff}
+:root{--bg:#F4F5F9;--panel:#FFFFFF;--panel2:#F7F8FB;--line:#E7E8F0;--line2:#D5D8E3;--txt:#1B1F2A;--dim:#6A6F80;--faint:#9CA0AF;
+  --navy:#1C2A47;--green:#2E6B47;--green-soft:#E4F1E9;--amber:#C87A2A;--amber-soft:#FBEEDF;--blue:#2B5C8A;--blue-soft:#E6EEF7;
+  --err:#B33A2C;--err-soft:#FBE7E4;--shadow:0 1px 2px rgba(20,25,45,.04),0 6px 20px rgba(20,25,45,.06)}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--txt);
   font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px}
@@ -38,88 +39,127 @@ html,body{margin:0;background:var(--bg);color:var(--txt);
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 .pagina{padding:20px 20px 60px;max-width:1500px;margin:0 auto}
-h1{font-size:18px;margin:0 0 4px}
+.topo{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.topo>div{flex:1;min-width:280px}
+h1{font-size:19px;margin:0 0 4px;color:var(--navy)}
 .sub{color:var(--dim);font-size:13px;margin:0 0 16px;line-height:1.5}
 .cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 13px}
-.card b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow)}
+.card b{display:block;font-size:21px;font-variant-numeric:tabular-nums;color:var(--navy)}
 .card span{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px}
-.caixa{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:18px;overflow:hidden}
-.caixa>h2{font-size:13px;margin:0;padding:10px 12px;background:var(--panel2);border-bottom:1px solid var(--line);
-  display:flex;align-items:center;gap:8px}
+.card.verde b{color:var(--green)}.card.laranja b{color:var(--amber)}
+.caixa{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:18px;overflow:hidden;box-shadow:var(--shadow)}
+.caixa>h2{font-size:13.5px;margin:0;padding:11px 14px;background:var(--panel);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:8px;color:var(--navy)}
 .caixa>h2 em{font-style:normal;font-weight:500;color:var(--dim);font-size:12px;margin-left:auto}
-.corpo{padding:12px}
+.corpo{padding:14px}
 .rolagem{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{text-align:left;font-size:10.5px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.4px;
   padding:8px 10px;background:var(--panel2);border-bottom:1px solid var(--line);white-space:nowrap}
-td{padding:8px 10px;border-top:1px solid #1f2d26;vertical-align:top}
+td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
 tfoot td{font-weight:700;background:var(--panel2)}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td small{display:block;color:var(--dim);font-size:11.5px;margin-top:2px;line-height:1.4}
 td.prod{min-width:340px}
 td.prod small{max-width:520px}
-tr.concl td{color:#a9bcb0}
-tr.marcada td{background:#1d2c23}
+tr.concl td{color:var(--dim)}
+tr.marcada td{background:#FFF8E6}
 .barrap{display:flex;align-items:center;gap:7px;min-width:110px}
-.barrap div{flex:1;height:7px;background:#0f1813;border:1px solid var(--line);border-radius:5px;overflow:hidden}
-.barrap i{display:block;height:100%;background:var(--ok)}
+.barrap div{flex:1;height:8px;background:#ECEEF3;border-radius:5px;overflow:hidden}
+.barrap i{display:block;height:100%;background:var(--green)}
 .barrap span{font-size:11.5px;width:34px;text-align:right;font-variant-numeric:tabular-nums}
 .tag{display:inline-block;white-space:nowrap;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:600;margin:0 3px 3px 0}
-.tag.fazer{background:#2a2f2c;color:#cfd9d2}
-.tag.andam{background:#3d3317;color:var(--ac)}
-.tag.concl{background:#1f3b2a;color:var(--ok)}
-.tag.plano{background:#3d3317;color:var(--ac)}
-.tag.registro{background:#1d3040;color:var(--blue)}
-.tag.semcoord{background:#3d1f1b;color:#ffb1a8}
-.barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
-.barra.sel{background:#1a271f}
-select,input[type=text],input:not([type]),textarea{background:#0f1813;border:1px solid var(--line);color:var(--txt);
+.tag.fazer{background:#EEF0F5;color:#4A5068}
+.tag.andam{background:var(--amber-soft);color:var(--amber)}
+.tag.concl{background:var(--green-soft);color:var(--green)}
+.tag.plano{background:var(--amber-soft);color:var(--amber)}
+.tag.registro{background:var(--blue-soft);color:var(--blue)}
+.tag.semcoord{background:var(--err-soft);color:var(--err)}
+.barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.barra.sel{background:var(--panel2)}
+select,input[type=text],input:not([type]),textarea{background:#fff;border:1px solid var(--line2);color:var(--txt);
   border-radius:8px;padding:7px 9px;font-size:13px}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);outline-offset:-1px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--green);outline-offset:-1px}
+input[readonly]{background:var(--panel2);color:var(--dim)}
 #f-busca{flex:1;min-width:200px}
-.btn{background:#27382e;border:1px solid var(--line2);color:var(--txt);border-radius:8px;padding:7px 12px;font-weight:600;font-size:12.5px}
-.btn:hover:not(:disabled){background:#31453a}
-.btn:disabled{opacity:.5;cursor:default}
-.btn.pri{background:var(--ac);border-color:var(--ac);color:#1a1300}
+.btn{background:#fff;border:1px solid var(--line2);color:var(--navy);border-radius:8px;padding:7px 12px;font-weight:600;font-size:12.5px}
+.btn:hover:not(:disabled){background:#F0F2F7}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.pri{background:var(--green);border-color:var(--green);color:#fff}
+.btn.pri:hover:not(:disabled){background:#265B3C}
+.btn.navy{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.navy:hover:not(:disabled){background:#14203a}
 .btn.peq{padding:3px 8px;font-size:11.5px}
-.btn.perigo{border-color:#6b3a33;color:#ffb1a8}
-.msg{font-size:12.5px;line-height:1.5;padding:9px 12px;border-bottom:1px solid var(--line)}
+.btn.perigo{border-color:#EBC4BE;color:var(--err)}
+.msg{font-size:12.5px;line-height:1.5;padding:9px 14px;border-bottom:1px solid var(--line)}
 .msg:empty{display:none}
-.msg.ok{color:var(--ok)}.msg.err{color:#ffb1a8}
+.msg.ok{color:var(--green);background:#F3FAF5}.msg.err{color:var(--err);background:#FDF3F1}
 .msg .btn{margin-left:8px}
 .vazio{color:var(--dim);padding:22px 12px;text-align:center;font-size:13px;line-height:1.6}
-input[type=checkbox]{width:16px;height:16px;accent-color:var(--ac);cursor:pointer;margin:0}
-.grade{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-.grade h3{font-size:12.5px;margin:0 0 10px;color:var(--txt)}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--green);cursor:pointer;margin:0}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grade h3{font-size:12.5px;margin:0 0 10px;color:var(--navy)}
 label.c{display:block;font-size:12px;color:var(--dim);margin-bottom:10px}
 label.c input,label.c textarea,label.c select{display:block;width:100%;margin-top:4px}
 .lin{display:flex;gap:10px}.lin>*{flex:1;min-width:0}
 textarea{width:100%;min-height:90px;resize:vertical}
 input[type=file]{font-size:12px;color:var(--dim);margin-top:5px;max-width:100%}
-input[type=file]::file-selector-button{background:#27382e;border:1px solid var(--line2);color:var(--txt);
+input[type=file]::file-selector-button{background:#fff;border:1px solid var(--line2);color:var(--navy);
   border-radius:7px;padding:6px 10px;margin-right:8px;font-weight:600;cursor:pointer}
 .dica{font-size:11.5px;color:var(--dim);line-height:1.45;margin:4px 0 0}
 details{margin-top:6px}
 summary{cursor:pointer;font-size:12px;color:var(--dim)}
 #a-res{margin-top:10px;font-size:12.5px;line-height:1.55}
 #a-res div{padding:3px 0}
-#a-res .ok{color:var(--ok)}#a-res .av{color:var(--warn)}#a-res .er{color:#ffb1a8}
+#a-res .ok{color:var(--green)}#a-res .av{color:var(--amber)}#a-res .er{color:var(--err)}
 .acoes{white-space:nowrap;text-align:right}
+.imgbox{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.imgbox .dica{max-width:300px;text-align:right}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:9px 16px;
+  border-radius:9px;font-size:13px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+#toast.show{opacity:1}
+
+/* ---------- imagem (só aparece dentro do html2canvas) ---------- */
+#rel{display:none;width:1600px;padding:36px 40px 30px;background:#F4F5F9;color:var(--txt)}
+#rel .rcab{display:flex;justify-content:space-between;align-items:flex-end;background:var(--navy);color:#fff;border-radius:14px;padding:20px 24px;margin-bottom:18px}
+#rel .rcab h1{color:#fff;font-size:26px;margin:0 0 4px}
+#rel .rcab p{margin:0;color:#C9D1E3;font-size:14px}
+#rel .rcab .dir{text-align:right;font-size:14px;color:#C9D1E3;line-height:1.6}
+#rel .rcab .dir b{color:#fff;font-size:15px}
+#rel .cards{margin-bottom:18px}
+#rel .card{box-shadow:none}
+#rel .card b{font-size:26px}
+#rel .caixa{box-shadow:none}
+#rel table{font-size:13.5px}
+#rel td{padding:7px 10px}
+#rel th{font-size:11px}
+#rel td.prod{min-width:0;font-size:12px;color:#454B5C;line-height:1.4}
+#rel tbody tr:nth-child(even) td{background:#FAFBFC}
+#rel .rpe{display:flex;justify-content:space-between;color:var(--faint);font-size:12px;margin-top:6px}
 @media(max-width:900px){
   .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
   .grade{grid-template-columns:1fr}
   .opc{display:none}
   .pagina{padding:14px 10px 50px}
+  .imgbox{align-items:stretch}.imgbox .dica{text-align:left}
 }
 </style>
 </head>
 <body>
 <div class="pagina">
-  <h1>Acompanhamento geral</h1>
-  <p class="sub">Lance aqui as OS de cada envio com o tratamento e os produtos. Daqui você marca as OS e manda para o
-    <b>Plano de voo</b> e para o <b>Registro diário</b>. O aplicado é calculado sozinho: o que já tinha sido aplicado antes do sistema
-    mais o que for lançado no Registro diário.</p>
+  <div class="topo">
+    <div>
+      <h1>Acompanhamento geral</h1>
+      <p class="sub">Lance aqui as OS de cada envio com o tratamento e os produtos. Daqui você marca as OS e manda para o
+        <b>Plano de voo</b> e para o <b>Registro diário</b>. O aplicado é calculado sozinho: o que já tinha sido aplicado antes do sistema
+        mais o que for lançado no Registro diário.</p>
+    </div>
+    <div class="imgbox" style="flex:none;min-width:0">
+      <button class="btn navy" id="bImg" type="button">Baixar imagem (PNG)</button>
+      <span class="dica">Alta resolução, com o resumo e as OS do filtro escolhido na lista abaixo.</span>
+    </div>
+  </div>
 
   <div class="cards" id="cards"></div>
 
@@ -205,6 +245,10 @@ summary{cursor:pointer;font-size:12px;color:var(--dim)}
   </div>
 </div>
 
+<!-- layout da imagem: montado na hora de baixar, fica escondido na tela -->
+<div id="rel"></div>
+<div id="toast"></div>
+
 <script>
 const CH = 'usl_acomp';
 const $ = s => document.querySelector(s);
@@ -268,6 +312,15 @@ const temCoord = x => isFinite(x.lat) && isFinite(x.lon);
 const envios = () => [...new Set(OS.map(x => x.envio || '(sem envio)'))];
 
 /* ---------- desenho ---------- */
+function htmlCards(xs, S, rotulo) {
+  const a = xs.reduce((s, x) => s + x.area, 0), p = xs.reduce((s, x) => s + Math.min(S.get(x.os).apl, x.area), 0);
+  const f = xs.reduce((s, x) => s + S.get(x.os).falta, 0), nC = xs.filter(x => S.get(x.os).sit === 'concl').length;
+  return [
+    ['', xs.length + (xs.length ? ` <small style="font-size:12px;color:var(--dim);font-weight:500">(${nC} concluída${nC === 1 ? '' : 's'})</small>` : ''), rotulo],
+    ['', br(a), 'Área KML (ha)'], ['verde', br(p), 'Aplicado (ha)'], ['laranja', br(f), 'Falta (ha)'],
+    ['verde', br(a > 0 ? p / a * 100 : 0, 0) + '%', 'Concluído']
+  ].map(([c, v, t]) => `<div class="card ${c}"><b>${v}</b><span>${t}</span></div>`).join('');
+}
 const barra = p => `<div class="barrap"><div><i style="width:${p.toFixed(1)}%"></i></div><span>${br(p, 0)}%</span></div>`;
 function pinta() {
   const reg = aplicadoNoRegistro(), pl = noPlano(), rg = noRegistro();
@@ -276,12 +329,8 @@ function pinta() {
 
   /* cartões */
   const tA = OS.reduce((s, x) => s + x.area, 0), tP = OS.reduce((s, x) => s + Math.min(S.get(x.os).apl, x.area), 0);
-  const tF = OS.reduce((s, x) => s + S.get(x.os).falta, 0), nC = OS.filter(x => S.get(x.os).sit === 'concl').length;
-  $('#cards').innerHTML = [
-    [OS.length + (OS.length ? ` <small style="font-size:12px;color:var(--dim)">(${nC} concluída${nC === 1 ? '' : 's'})</small>` : ''), 'OS lançadas'],
-    [br(tA), 'Área KML (ha)'], [br(tP), 'Aplicado (ha)'], [br(tF), 'Falta (ha)'],
-    [br(tA > 0 ? tP / tA * 100 : 0, 0) + '%', 'Concluído']
-  ].map(([v, t]) => `<div class="card"><b>${v}</b><span>${t}</span></div>`).join('');
+  const tF = OS.reduce((s, x) => s + S.get(x.os).falta, 0);
+  $('#cards').innerHTML = htmlCards(OS, S, 'OS lançadas');
 
   /* resumo por envio */
   const env = envios();
@@ -652,6 +701,96 @@ $('#a-pdf').onchange = async e => {
 /* envio sugerido para as OS novas: o do dia */
 (() => { const d = new Date(); $('#a-envio').value = `Envio ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; })();
 $('#a-envio').oninput = () => { if (editando === null) $('#m-envio').value = $('#a-envio').value; };
+
+/* ---------- imagem em alta resolução ---------- */
+let toastT;
+function toast(t, ms = 2600) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), ms); }
+const IMG_MAX_PIXELS = 40e6;
+/* maior escala que o aparelho consegue desenhar (celulares limitam o tamanho da imagem) */
+function escalaPossivel(w, h) {
+  for (const e of [3, 2.6, 2.3, 2, 1.8, 1.6, 1.4, 1.2]) {
+    const W = Math.ceil(w * e), H = Math.ceil(h * e);
+    if (W * H > IMG_MAX_PIXELS || H > 16000) continue;
+    const c = document.createElement('canvas'); let ok = false;
+    try { c.width = W; c.height = H; const x = c.getContext('2d'); x.fillRect(W - 1, H - 1, 1, 1); ok = x.getImageData(W - 1, H - 1, 1, 1).data[3] === 255; } catch (er) {}
+    c.width = c.height = 0;
+    if (ok) return e;
+  }
+  return 1;
+}
+function montaImagem() {
+  const reg = aplicadoNoRegistro(), S = new Map(OS.map(x => [x.os, situacao(x, reg)]));
+  const vis = visiveis(S);
+  const filtro = [$('#f-envio').value || 'Todos os envios', $('#f-sit').selectedOptions[0].textContent,
+    $('#f-busca').value.trim() ? `busca “${$('#f-busca').value.trim()}”` : ''].filter(Boolean).join(' · ');
+  const agora = new Date();
+  const quando = agora.toLocaleDateString('pt-BR') + ' às ' + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const env = [...new Set(vis.map(x => x.envio || '(sem envio)'))];
+  const soma = (xs, f) => xs.reduce((s, x) => s + f(x), 0);
+  const linhasEnvio = env.map(e => {
+    const xs = vis.filter(x => (x.envio || '(sem envio)') === e);
+    const a = soma(xs, x => x.area), p = soma(xs, x => Math.min(S.get(x.os).apl, x.area)), f = soma(xs, x => S.get(x.os).falta);
+    return `<tr><td><b>${esc(e)}</b></td><td class="num">${xs.length}</td><td class="num">${br(a)}</td><td class="num">${br(p)}</td>
+      <td>${barra(a > 0 ? Math.min(100, p / a * 100) : 0)}</td><td class="num">${br(f)}</td></tr>`;
+  }).join('');
+  const linhasOS = vis.map(x => {
+    const s = S.get(x.os);
+    return `<tr><td style="white-space:nowrap">${esc(x.envio)}</td><td><b>${x.os}</b></td><td>${esc(x.fazenda || '—')}</td>
+      <td style="white-space:nowrap"><b>${esc(x.trat || '—')}</b></td><td class="prod">${esc(prodTxt(x.produtos)) || '—'}</td>
+      <td class="num">${br(x.area)}</td><td class="num">${br(s.apl)}</td><td class="num">${br(s.falta)}</td>
+      <td style="width:130px">${barra(s.pct)}</td><td><span class="tag ${s.sit}">${NOME_SIT[s.sit]}</span></td></tr>`;
+  }).join('');
+  const a = soma(vis, x => x.area), p = soma(vis, x => Math.min(S.get(x.os).apl, x.area)), f = soma(vis, x => S.get(x.os).falta);
+  $('#rel').innerHTML = `
+    <div class="rcab"><div><h1>Acompanhamento da aplicação aérea</h1><p>Usina São Luiz · OS por envio e tratamento</p></div>
+      <div class="dir"><b>Situação em ${quando}</b><br>${esc(filtro)}</div></div>
+    <div class="cards">${htmlCards(vis, S, 'OS')}</div>
+    ${env.length > 1 ? `<div class="caixa"><h2>Resumo por envio</h2><table>
+      <thead><tr><th>Envio</th><th class="num">OS</th><th class="num">Área KML (ha)</th><th class="num">Aplicado (ha)</th><th style="width:220px">Progresso</th><th class="num">Falta (ha)</th></tr></thead>
+      <tbody>${linhasEnvio}</tbody></table></div>` : ''}
+    <div class="caixa"><h2>OS <em>${vis.length} OS</em></h2><table>
+      <thead><tr><th>Envio</th><th>OS</th><th>Fazenda</th><th>Tratamento</th><th>Produtos e doses por ha</th>
+        <th class="num">Área KML</th><th class="num">Aplicado</th><th class="num">Falta</th><th>Progresso</th><th>Situação</th></tr></thead>
+      <tbody>${linhasOS}</tbody>
+      ${vis.length > 1 ? `<tfoot><tr><td colspan="5">Total</td><td class="num">${br(a)}</td><td class="num">${br(p)}</td><td class="num">${br(f)}</td>
+        <td>${barra(a > 0 ? p / a * 100 : 0)}</td><td></td></tr></tfoot>` : ''}
+    </table></div>
+    <div class="rpe"><span>Aplicado = o que já tinha sido aplicado antes do sistema + o lançado no Registro diário. Áreas em hectares.</span>
+      <span>Sistema de Aplicação Aérea</span></div>`;
+  return vis.length;
+}
+let h2cPronto = null;
+$('#bImg').onclick = async () => {
+  if (!OS.length) return toast('Nenhuma OS lançada ainda.');
+  const b = $('#bImg'); b.disabled = true; b.textContent = 'Gerando imagem…';
+  try {
+    if (!h2cPronto) h2cPronto = carregaScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js').catch(er => { h2cPronto = null; throw er; });
+    await h2cPronto;
+    if (!montaImagem()) { toast('Nenhuma OS com o filtro escolhido.'); return; }
+    const opts = {
+      backgroundColor: '#F4F5F9', logging: false, scale: 2, windowWidth: 1680, windowHeight: 900, scrollX: 0, scrollY: 0,
+      onclone: (doc, el) => {
+        doc.querySelector('.pagina').style.display = 'none';
+        el.style.display = 'block';
+        const r = el.getBoundingClientRect();
+        opts.scale = escalaPossivel(r.width, r.height);
+      }
+    };
+    const cv = await html2canvas($('#rel'), opts);
+    const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+    cv.width = cv.height = 0;
+    if (!blob) throw new Error('imagem vazia');
+    const d = new Date(), dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const url = URL.createObjectURL(blob), lk = document.createElement('a');
+    lk.href = url; lk.download = `acompanhamento-aplicacao-aerea-${dia}.png`;
+    document.body.appendChild(lk); lk.click(); lk.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('Imagem salva.');
+  } catch (er) {
+    console.error(er);
+    toast(/carregar/.test(er.message) ? 'Precisa de internet para gerar a imagem.' : 'Não foi possível gerar a imagem.', 4000);
+  } finally { b.disabled = false; b.textContent = 'Baixar imagem (PNG)'; $('#rel').innerHTML = ''; }
+};
 
 /* o painel chama ao voltar para esta aba: relê o que as outras páginas gravaram */
 window.uslAtualizaDeFora = () => { le(); pinta(); };
