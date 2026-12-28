@@ -1,0 +1,65 @@
+rules_version = '2';
+
+// Regras do banco de dados (Cloud Firestore).
+// Cole este arquivo inteiro em Firebase > Firestore Database > Regras > Publicar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() { return request.auth != null; }
+    function perfilRef() { return /databases/$(database)/documents/usuarios/$(request.auth.uid); }
+    function aprovado() {
+      return logado() && exists(perfilRef()) && get(perfilRef()).data.status == 'aprovado';
+    }
+    function admin() { return aprovado() && get(perfilRef()).data.admin == true; }
+    function chaveValida(k) {
+      return k in ['planoVooUSL.v2', 'planoVooUSL.v1', 'planoVooUSL.padrao',
+                   'usl_fungicida_sessions', 'usl_fungicida_farms', 'usl_fungicida_config',
+                   'usl_fungicida_padrao', 'usl_fungicida_receita'];
+    }
+
+    // Contas. Quem se cadastra entra como "pendente"; só um administrador aprova.
+    match /usuarios/{uid} {
+      allow read: if logado() && (request.auth.uid == uid || admin());
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome', 'email', 'status', 'admin', 'criadoEm'])
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.admin == false
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() <= 80;
+      allow update: if admin()
+        && request.resource.data.status in ['pendente', 'aprovado', 'bloqueado']
+        && request.resource.data.admin is bool;
+      allow delete: if admin();
+    }
+
+    // Estado atual de cada parte do sistema (plano de voo, dias registrados, OS...).
+    match /dados/{chave} {
+      allow read: if aprovado();
+      allow create, update: if aprovado() && chaveValida(chave)
+        && request.resource.data.keys().hasOnly(['valor', 'uid', 'nome', 'email', 'em'])
+        && request.resource.data.valor is string
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.em == request.time;
+      allow delete: if false;
+    }
+
+    // Registro de cada alteração (quem, quando, o que mudou). Nunca é apagado nem editado.
+    match /historico/{id} {
+      allow read: if aprovado();
+      allow create: if aprovado() && chaveValida(request.resource.data.chave)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.em == request.time;
+      allow update, delete: if false;
+    }
+
+    // Conteúdo completo de cada versão, para poder voltar atrás.
+    match /versoes/{id} {
+      allow read: if aprovado();
+      allow create: if aprovado() && chaveValida(request.resource.data.chave)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.valor is string;
+      allow update, delete: if false;
+    }
+  }
+}

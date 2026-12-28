@@ -1,0 +1,6 @@
+node_modules/
+*.xlsx
+*.xls
+aplicacao-aerea-copia-*.json
+dados-para-o-sistema*.json
+usl-painel-backup-*.json

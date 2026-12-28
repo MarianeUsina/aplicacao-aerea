@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aplicação Aérea — Usina São Luiz</title>
+<style>
+:root{--bg:#0e1511;--panel:#15201a;--panel2:#1b2922;--line:#2a3a30;--line2:#3c5146;--txt:#e8f0ea;--dim:#9db0a4;
+  --ac:#ffd23f;--ok:#5fd68a;--warn:#ffb547;--err:#ff6b5b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px}
+[hidden]{display:none!important}
+button,input,select{font:inherit}
+button{cursor:pointer}
+
+/* ---------- telas de entrada ---------- */
+.tela{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+.cartao{width:100%;max-width:390px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:26px 24px}
+.cartao h1{font-size:19px;margin:0 0 4px}
+.cartao .sub{color:var(--dim);margin:0 0 18px;font-size:13px;line-height:1.55}
+.seg{display:flex;gap:4px;margin-bottom:16px}
+.seg button{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:8px;font-weight:600}
+.seg button.on{background:#27382e;color:var(--txt);border-color:var(--line2)}
+.campo{display:block;margin-bottom:12px;font-size:12px;color:var(--dim)}
+.campo input{display:block;width:100%;margin-top:5px;padding:10px 11px;background:#0f1813;border:1px solid var(--line);
+  border-radius:8px;color:var(--txt);font-size:15px}
+.campo input:focus{outline:2px solid var(--ac);outline-offset:-1px}
+.btn{background:#27382e;border:1px solid var(--line2);color:var(--txt);border-radius:8px;padding:9px 14px;font-weight:600;font-size:13px}
+.btn:hover{background:#31453a}
+.btn:disabled{opacity:.6;cursor:default}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#1a1300}
+.btn.pri:hover{filter:brightness(1.05)}
+.btn.larga{width:100%;padding:11px;font-size:14px}
+.btn.peq{padding:5px 10px;font-size:12px}
+.btn.perigo{border-color:#6b3a33;color:#ffb1a8}
+.msg{font-size:12.5px;margin:10px 0 0;min-height:1.2em;line-height:1.45}
+.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
+.link{background:none;border:0;color:var(--dim);text-decoration:underline;padding:0;font-size:12.5px;margin-top:14px}
+.spin{width:28px;height:28px;border:3px solid var(--line2);border-top-color:var(--ac);border-radius:50%;animation:g 0.8s linear infinite;margin:0 auto 12px}
+@keyframes g{to{transform:rotate(360deg)}}
+code{background:#0f1813;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12.5px}
+
+/* ---------- painel ---------- */
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:14px;padding:0 12px;height:52px;background:var(--panel);
+  border-bottom:1px solid var(--line);flex:none}
+.marca{font-weight:700;font-size:14px;white-space:nowrap;line-height:1.15}
+.marca small{display:block;font-weight:500;color:var(--dim);font-size:10.5px}
+nav{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
+nav button{background:none;border:1px solid transparent;color:var(--dim);border-radius:8px;padding:7px 11px;
+  font-weight:600;font-size:13px;white-space:nowrap}
+nav button:hover{color:var(--txt)}
+nav button.on{background:#27382e;color:var(--txt);border-color:var(--line2)}
+.badge{display:inline-block;background:var(--err);color:#fff;border-radius:9px;padding:0 6px;font-size:10.5px;
+  margin-left:5px;line-height:16px;vertical-align:1px}
+#status{font-size:11.5px;color:var(--dim);white-space:nowrap;display:flex;align-items:center;gap:6px}
+#status i{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+#status.salvando i{background:var(--warn)}
+#status.erro i{background:var(--err)}
+#status.erro{color:#ffc1b9}
+.quem{font-size:12px;color:var(--dim);white-space:nowrap;display:flex;align-items:center;gap:8px}
+main{flex:1;min-height:0;position:relative}
+main iframe{position:absolute;inset:0;border:0;width:100%;height:100%;background:#fff}
+main iframe.fora{visibility:hidden;pointer-events:none}
+.painel{position:absolute;inset:0;overflow:auto;padding:22px 20px 40px}
+.painel h2{font-size:17px;margin:0 0 4px}
+.painel .sub{color:var(--dim);font-size:13px;margin:0 0 16px;line-height:1.5}
+.barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.barra select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:7px 9px;font-size:13px}
+.caixa{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:18px}
+.caixa h3{font-size:13px;margin:0;padding:10px 12px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.caixa .corpo{padding:12px}
+table.lista{width:100%;border-collapse:collapse;font-size:13px}
+table.lista th{text-align:left;font-size:11px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.4px;
+  padding:9px 12px;background:var(--panel2);border-bottom:1px solid var(--line);white-space:nowrap}
+table.lista td{padding:9px 12px;border-top:1px solid #1f2d26;vertical-align:top}
+table.lista td.acoes{white-space:nowrap;text-align:right}
+table.lista td small{display:block;color:var(--dim);font-size:11.5px;margin-top:2px}
+.tag{display:inline-block;white-space:nowrap;border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:600}
+.tag.aprovado{background:#1f3b2a;color:var(--ok)}
+.tag.pendente{background:#3d3317;color:var(--ac)}
+.tag.bloqueado{background:#3d1f1b;color:#ffb1a8}
+.tag.plano{background:#3d3317;color:var(--ac)}
+.tag.registro{background:#1d3040;color:#8fd0ff}
+.vazio{color:var(--dim);padding:18px 12px;text-align:center;font-size:13px}
+#avisos{position:fixed;right:14px;bottom:14px;z-index:50;display:flex;flex-direction:column;gap:8px;max-width:370px;width:calc(100% - 28px)}
+.aviso{background:#22342a;border:1px solid var(--line2);border-radius:10px;padding:11px 13px;font-size:13px;line-height:1.45;
+  box-shadow:0 8px 28px rgba(0,0,0,.45)}
+.aviso.err{border-color:#6b3a33;background:#2d1d1a}
+.aviso .acoes{margin-top:9px;display:flex;gap:6px;justify-content:flex-end}
+@media(max-width:820px){
+  header{gap:8px;padding:0 8px}
+  .marca small,.quem span,#status b{display:none}
+  .painel{padding:16px 12px 40px}
+  table.lista .opc{display:none}
+}
+@media(max-width:520px){.marca{display:none} nav button{padding:7px 8px}}
+</style>
+</head>
+<body>
+
+<!-- carregando -->
+<div class="tela" id="t-carregando"><div style="text-align:center;color:var(--dim)"><div class="spin"></div><span id="carregando-txt">Carregando…</span></div></div>
+
+<!-- Firebase ainda não configurado -->
+<div class="tela" id="t-config" hidden><div class="cartao">
+  <h1>Falta ligar o banco de dados</h1>
+  <p class="sub">O bloco <b>CONFIGURAÇÃO DO FIREBASE</b>, no começo do <code>index.html</code>, ainda está com os valores de exemplo.
+  Siga o passo a passo do arquivo <code>GUIA.md</code> para criar o projeto no Firebase e colar a configuração.</p>
+</div></div>
+
+<!-- entrar / criar conta -->
+<div class="tela" id="t-login" hidden><div class="cartao">
+  <h1>Aplicação Aérea</h1>
+  <p class="sub">Usina São Luiz — plano de voo e registro diário de aplicação.</p>
+  <div class="seg"><button id="aba-entrar" class="on" type="button">Entrar</button><button id="aba-criar" type="button">Criar conta</button></div>
+  <form id="f-login" autocomplete="on">
+    <label class="campo" id="c-nome" hidden>Nome<input id="l-nome" autocomplete="name" maxlength="80"></label>
+    <label class="campo">E-mail<input id="l-email" type="email" autocomplete="username" required></label>
+    <label class="campo">Senha<input id="l-senha" type="password" autocomplete="current-password" minlength="6" required></label>
+    <button class="btn pri larga" id="l-botao" type="submit">Entrar</button>
+    <p class="msg" id="l-msg"></p>
+  </form>
+  <p class="sub" id="l-dica" hidden style="margin:12px 0 0">Depois de criar a conta, um administrador precisa liberar o seu acesso.</p>
+  <button class="link" id="l-esqueci" type="button">Esqueci minha senha</button>
+</div></div>
+
+<!-- aguardando aprovação / bloqueado -->
+<div class="tela" id="t-aguardando" hidden><div class="cartao">
+  <h1 id="ag-titulo">Aguardando aprovação</h1>
+  <p class="sub" id="ag-msg"></p>
+  <p class="sub" id="ag-email" style="margin-bottom:16px"></p>
+  <button class="btn" id="ag-sair" type="button">Sair</button>
+</div></div>
+
+<!-- painel -->
+<div id="app" hidden>
+  <header>
+    <div class="marca">Aplicação Aérea<small>Usina São Luiz</small></div>
+    <nav id="nav">
+      <button data-aba="plano">Plano de voo</button>
+      <button data-aba="registro">Registro diário</button>
+      <button data-aba="alteracoes">Alterações</button>
+      <button data-aba="usuarios" id="nav-usuarios" hidden>Usuários<span class="badge" id="badge-usuarios" hidden></span></button>
+    </nav>
+    <div id="status" title="Situação do envio para a nuvem"><i></i><b>Tudo salvo</b></div>
+    <div class="quem"><span id="quem-nome"></span><button class="btn peq" id="sair" type="button">Sair</button></div>
+  </header>
+  <main id="area">
+    <section class="painel" id="p-alteracoes" hidden>
+      <h2>Alterações</h2>
+      <p class="sub">Cada vez que alguém salva o plano de voo ou o registro diário fica gravado aqui: quem, quando e o que mudou.</p>
+      <div class="barra">
+        <select id="h-filtro"><option value="">Tudo</option><option value="plano">Plano de voo</option><option value="registro">Registro diário</option></select>
+        <button class="btn peq" id="h-atualizar" type="button">Atualizar</button>
+        <span style="flex:1"></span>
+        <button class="btn peq" id="h-exportar" type="button">Baixar cópia de tudo (.json)</button>
+      </div>
+      <div class="caixa"><table class="lista">
+        <thead><tr><th>Quando</th><th>Quem</th><th>Onde</th><th>O que mudou</th><th class="acao-h"></th></tr></thead>
+        <tbody id="h-linhas"></tbody>
+      </table></div>
+      <div style="text-align:center"><button class="btn peq" id="h-mais" type="button" hidden>Mostrar mais antigas</button></div>
+    </section>
+
+    <section class="painel" id="p-usuarios" hidden>
+      <h2>Usuários</h2>
+      <p class="sub">Quem cria conta só consegue entrar depois de aprovado aqui. Bloquear tira o acesso na hora.</p>
+      <div class="caixa"><table class="lista">
+        <thead><tr><th>Nome</th><th class="opc">Cadastro</th><th>Situação</th><th>Administrador</th><th></th></tr></thead>
+        <tbody id="u-linhas"></tbody>
+      </table></div>
+      <div class="caixa"><h3>Importar dados</h3><div class="corpo">
+        <p class="sub" style="margin:0 0 10px">Carrega um arquivo <code>.json</code> (o gerado pelo “Baixar cópia de tudo” ou pelo
+        <code>exportar-dados-para-o-sistema.html</code>) e substitui o que está na nuvem. A versão anterior continua em Alterações.</p>
+        <label class="btn peq" style="display:inline-block">Escolher arquivo…<input type="file" id="u-importar" accept="application/json,.json" hidden></label>
+        <p class="msg" id="u-imp-msg"></p>
+      </div></div>
+    </section>
+  </main>
+</div>
+
+<div id="avisos"></div>
+
+<script>
+/* ===== CONFIGURAÇÃO DO FIREBASE (edite só este bloco) =====
+   Troque os valores abaixo pelos do seu projeto (Firebase > Configurações do projeto >
+   Seus apps > app da Web > "firebaseConfig"). Esses valores não são senha: podem ficar
+   no GitHub. Quem protege os dados são as regras em firestore.rules. */
+window.FIREBASE_CONFIG = {
+  apiKey: "COLE_AQUI_A_API_KEY",
+  authDomain: "SEU-PROJETO.firebaseapp.com",
+  projectId: "SEU-PROJETO",
+  storageBucket: "SEU-PROJETO.appspot.com",
+  messagingSenderId: "000000000000",
+  appId: "1:000000000000:web:0000000000000000"
+};
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile,
+  sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, onSnapshot, runTransaction,
+  serverTimestamp, query, orderBy, limit, startAfter } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const $ = s => document.querySelector(s);
+const LS = window.localStorage;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hora = d => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const dataHora = d => d.toLocaleDateString('pt-BR') + ' ' + hora(d);
+const dataBR = iso => { const p = String(iso || '').split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(iso || '?'); };
+
+/* chaves que as páginas gravam; só estas vão para a nuvem */
+const CHAVES = ['planoVooUSL.v2', 'planoVooUSL.v1', 'planoVooUSL.padrao',
+  'usl_fungicida_sessions', 'usl_fungicida_farms', 'usl_fungicida_config', 'usl_fungicida_padrao', 'usl_fungicida_receita'];
+const NOME = {
+  'planoVooUSL.v2': 'Plano de voo', 'planoVooUSL.v1': 'Plano de voo (versão antiga)', 'planoVooUSL.padrao': 'Plano de voo — OS padrão',
+  'usl_fungicida_sessions': 'Registro diário — dias', 'usl_fungicida_farms': 'Registro diário — cadastro de OS',
+  'usl_fungicida_config': 'Registro diário — campanha', 'usl_fungicida_padrao': 'Registro diário — OS padrão',
+  'usl_fungicida_receita': 'Registro diário — receita padrão'
+};
+/* listas que são juntadas item a item quando duas pessoas salvam ao mesmo tempo */
+const MESCLA = { 'usl_fungicida_sessions': 'data', 'usl_fungicida_farms': 'os' };
+const PAGINA = { plano: 'plano-voo.html', registro: 'registro-diario.html' };
+const TITULO = { plano: 'Plano de voo', registro: 'Registro diário' };
+const paginaDe = k => k.startsWith('planoVooUSL') ? 'plano' : 'registro';
+const chavesDe = pg => CHAVES.filter(k => paginaDe(k) === pg);
+
+const TELAS = ['#t-carregando', '#t-config', '#t-login', '#t-aguardando', '#app'];
+const mostra = id => TELAS.forEach(t => { $(t).hidden = t !== id; });
+
+/* ---------- avisos ---------- */
+function avisa(texto, { erro = false, botao = null, acao = null, id = null, fica = false } = {}) {
+  if (id) document.querySelectorAll(`.aviso[data-id="${id}"]`).forEach(e => e.remove());
+  const el = document.createElement('div');
+  el.className = 'aviso' + (erro ? ' err' : '');
+  if (id) el.dataset.id = id;
+  el.innerHTML = `<div>${esc(texto)}</div><div class="acoes">${botao ? `<button class="btn peq pri" data-a="ok">${esc(botao)}</button>` : ''}<button class="btn peq" data-a="x">${botao ? 'Depois' : 'Fechar'}</button></div>`;
+  el.addEventListener('click', e => {
+    const a = e.target.dataset.a; if (!a) return;
+    el.remove(); if (a === 'ok' && acao) acao();
+  });
+  $('#avisos').appendChild(el);
+  if (!botao && !fica) setTimeout(() => el.remove(), 7000);
+}
+
+/* ---------- Firebase ---------- */
+const cfg = window.FIREBASE_CONFIG || {};
+
+let auth, db, eu = null;
+let base = {}, pend = {}, voando = {}, timers = {}, ultimoMeu = {};
+let falhou = null, ultimoOk = null, desliga = [], frames = {}, abaAtual = null, cadastrando = null;
+
+if (!cfg.apiKey || /COLE|SUA_/.test(cfg.apiKey)) { mostra('#t-config'); }
+else iniciar();
+
+function iniciar() {
+  const app = initializeApp(cfg);
+  auth = getAuth(app); auth.languageCode = 'pt';
+  db = getFirestore(app);
+  ligaLogin();
+  onAuthStateChanged(auth, entrou);
+}
+
+/* ---------- entrar / criar conta ---------- */
+function ligaLogin() {
+  let modo = 'entrar';
+  const troca = m => {
+    modo = m;
+    $('#aba-entrar').classList.toggle('on', m === 'entrar'); $('#aba-criar').classList.toggle('on', m === 'criar');
+    $('#c-nome').hidden = m !== 'criar'; $('#l-dica').hidden = m !== 'criar'; $('#l-esqueci').hidden = m === 'criar';
+    $('#l-nome').required = m === 'criar';
+    $('#l-senha').autocomplete = m === 'criar' ? 'new-password' : 'current-password';
+    $('#l-botao').textContent = m === 'criar' ? 'Criar conta' : 'Entrar';
+    msgLogin('');
+  };
+  $('#aba-entrar').onclick = () => troca('entrar');
+  $('#aba-criar').onclick = () => troca('criar');
+  $('#f-login').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('#l-email').value.trim(), senha = $('#l-senha').value, nome = $('#l-nome').value.trim();
+    $('#l-botao').disabled = true; msgLogin(modo === 'criar' ? 'Criando conta…' : 'Entrando…', 'ok');
+    try {
+      if (modo === 'criar') {
+        if (nome.length < 2) throw { code: 'nome' };
+        cadastrando = { nome };
+        const r = await createUserWithEmailAndPassword(auth, email, senha);
+        await updateProfile(r.user, { displayName: nome }).catch(() => {});
+      } else {
+        await signInWithEmailAndPassword(auth, email, senha);
+      }
+    } catch (err) { cadastrando = null; msgLogin(erroAuth(err), 'err'); }
+    finally { $('#l-botao').disabled = false; }
+  };
+  $('#l-esqueci').onclick = async () => {
+    const email = $('#l-email').value.trim();
+    if (!email) { msgLogin('Digite o seu e-mail acima e clique de novo em “Esqueci minha senha”.', 'err'); return; }
+    try { await sendPasswordResetEmail(auth, email); msgLogin('Se o e-mail estiver cadastrado, chega um link para criar uma senha nova. Veja também o spam.', 'ok'); }
+    catch (err) { msgLogin(erroAuth(err), 'err'); }
+  };
+  $('#ag-sair').onclick = () => signOut(auth);
+  $('#sair').onclick = sair;
+}
+const msgLogin = (t, tipo = '') => { const m = $('#l-msg'); m.textContent = t; m.className = 'msg ' + tipo; };
+function erroAuth(e) {
+  const c = e && e.code || '';
+  return ({
+    'nome': 'Digite o seu nome.',
+    'auth/invalid-credential': 'E-mail ou senha incorretos.',
+    'auth/wrong-password': 'E-mail ou senha incorretos.',
+    'auth/user-not-found': 'E-mail ou senha incorretos.',
+    'auth/invalid-email': 'E-mail inválido.',
+    'auth/email-already-in-use': 'Já existe uma conta com este e-mail. Use “Entrar”.',
+    'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
+    'auth/too-many-requests': 'Muitas tentativas. Espere alguns minutos e tente de novo.',
+    'auth/network-request-failed': 'Sem conexão com a internet.',
+    'auth/operation-not-allowed': 'O login por e-mail e senha não está ativado no Firebase (veja o GUIA.md).',
+    'auth/unauthorized-domain': 'Este endereço não está autorizado no Firebase (veja o GUIA.md, passo dos domínios).'
+  })[c] || ('Não foi possível concluir (' + (c || e.message || 'erro') + ').');
+}
+
+/* ---------- depois do login ---------- */
+async function entrou(user) {
+  desliga.forEach(f => { try { f(); } catch (e) {} }); desliga = [];
+  eu = null;
+  if (!user) { limpaPainel(); mostra('#t-login'); return; }
+  mostra('#t-carregando'); $('#carregando-txt').textContent = 'Verificando acesso…';
+
+  const ref = doc(db, 'usuarios', user.uid);
+  const cacheKey = '__usl_perfil_' + user.uid;
+  let perfil = null;
+  try {
+    const s = await getDoc(ref);
+    if (s.exists()) perfil = s.data();
+    else {
+      perfil = { nome: (cadastrando && cadastrando.nome) || user.displayName || user.email.split('@')[0],
+        email: user.email, status: 'pendente', admin: false };
+      await setDoc(ref, { ...perfil, criadoEm: serverTimestamp() });
+    }
+    LS.setItem(cacheKey, JSON.stringify({ nome: perfil.nome, status: perfil.status, admin: !!perfil.admin }));
+  } catch (e) {
+    console.warn(e);
+    try { perfil = JSON.parse(LS.getItem(cacheKey) || 'null'); } catch (_) { perfil = null; }
+    if (!perfil) {
+      $('#ag-titulo').textContent = 'Sem conexão';
+      $('#ag-msg').textContent = 'Não foi possível verificar o seu acesso. Confira a internet e recarregue a página.';
+      $('#ag-email').textContent = user.email; mostra('#t-aguardando'); return;
+    }
+  }
+  cadastrando = null;
+
+  /* se o administrador mudar a situação desta conta, a página se ajusta sozinha */
+  let primeira = true;
+  desliga.push(onSnapshot(ref, s => {
+    if (primeira) { primeira = false; return; }
+    const d = s.data() || {};
+    if (d.status !== perfil.status || !!d.admin !== !!perfil.admin) location.reload();
+  }, () => {}));
+
+  if (perfil.status !== 'aprovado') {
+    const bloq = perfil.status === 'bloqueado';
+    $('#ag-titulo').textContent = bloq ? 'Acesso bloqueado' : 'Aguardando aprovação';
+    $('#ag-msg').textContent = bloq
+      ? 'O seu acesso foi bloqueado por um administrador. Fale com o responsável pelo sistema.'
+      : 'A sua conta foi criada. Assim que um administrador liberar o acesso, esta página abre sozinha.';
+    $('#ag-email').textContent = 'Conta: ' + user.email;
+    mostra('#t-aguardando'); return;
+  }
+
+  eu = { uid: user.uid, nome: perfil.nome || user.email, email: user.email, admin: !!perfil.admin };
+  $('#quem-nome').textContent = eu.nome;
+  $('#nav-usuarios').hidden = !eu.admin;
+  $('#u-importar').closest('.caixa').hidden = !eu.admin;
+  $('#carregando-txt').textContent = 'Carregando dados…';
+  carregaPend();
+  await carregaDados();
+  escutaDados();
+  if (eu.admin) escutaUsuarios();
+  mostra('#app');
+  const pedida = decodeURIComponent(location.hash.slice(1));
+  const inicial = pedida === PAGINA.registro ? 'registro' : pedida === PAGINA.plano ? 'plano' : (LS.getItem('__usl_aba') || 'plano');
+  abre(['plano', 'registro', 'alteracoes', 'usuarios'].includes(inicial) && (inicial !== 'usuarios' || eu.admin) ? inicial : 'plano');
+  if (Object.keys(pend).length) enviaTudo();
+}
+
+async function carregaDados() {
+  let snap;
+  try { snap = await getDocs(collection(db, 'dados')); }
+  catch (e) {
+    console.warn(e);
+    avisa('Sem conexão com a nuvem. Abrindo a última cópia salva neste aparelho; o que for alterado é enviado quando a conexão voltar.', { erro: true, fica: true });
+    CHAVES.forEach(k => { base[k] = LS.getItem(k); });
+    return;
+  }
+  const nuvem = {};
+  snap.forEach(d => { if (CHAVES.includes(d.id)) nuvem[d.id] = d.data().valor; });
+  CHAVES.forEach(k => {
+    if (typeof nuvem[k] === 'string') { LS.setItem(k, nuvem[k]); base[k] = nuvem[k]; }
+    else { LS.removeItem(k); base[k] = null; }
+    if (pend[k]) LS.setItem(k, pend[k].valor); /* alteração feita sem internet que ainda não subiu */
+  });
+}
+
+/* ---------- abas ---------- */
+$('#nav').addEventListener('click', e => { const b = e.target.closest('button[data-aba]'); if (b) abre(b.dataset.aba); });
+function abre(aba) {
+  abaAtual = aba; LS.setItem('__usl_aba', aba);
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.aba === aba));
+  if (PAGINA[aba] && !frames[aba]) {
+    chavesDe(aba).forEach(k => { if (!pend[k]) base[k] = LS.getItem(k); });
+    const f = document.createElement('iframe');
+    f.src = PAGINA[aba]; f.title = TITULO[aba];
+    $('#area').appendChild(f); frames[aba] = f;
+  }
+  Object.entries(frames).forEach(([k, f]) => f.classList.toggle('fora', k !== aba));
+  $('#p-alteracoes').hidden = aba !== 'alteracoes';
+  $('#p-usuarios').hidden = aba !== 'usuarios';
+  if (aba === 'alteracoes') carregaHistorico();
+  if (aba === 'usuarios') renderUsuarios();
+}
+async function recarrega(pg) {
+  if (!frames[pg]) return;
+  await Promise.all(chavesDe(pg).map(k => envia(k)));
+  chavesDe(pg).forEach(k => { if (pend[k]) LS.setItem(k, pend[k].valor); else base[k] = LS.getItem(k); });
+  frames[pg].contentWindow.location.reload();
+}
+function limpaPainel() {
+  pendentesVistos = null; usuarios = [];
+  Object.values(frames).forEach(f => f.remove()); frames = {};
+  base = {}; pend = {}; voando = {}; ultimoMeu = {}; falhou = null;
+  Object.values(timers).forEach(clearTimeout); timers = {};
+  $('#avisos').innerHTML = '';
+}
+
+/* ---------- envio para a nuvem ---------- */
+const pendKey = () => '__usl_pend_' + eu.uid;
+function carregaPend() { try { pend = JSON.parse(LS.getItem(pendKey()) || '{}') || {}; } catch (e) { pend = {}; } }
+function salvaPend() { if (eu) try { LS.setItem(pendKey(), JSON.stringify(pend)); } catch (e) {} }
+
+/* chamado pelo script do começo de cada página a cada gravação */
+window.USL = {
+  alterou(k, v) {
+    if (!eu || !CHAVES.includes(k) || v == null) return;
+    const antes = pend[k] ? pend[k].base : voando[k] ? voando[k].valor : (k in base ? base[k] : null);
+    pend[k] = { valor: v, base: antes };
+    salvaPend(); status();
+    clearTimeout(timers[k]); timers[k] = setTimeout(() => envia(k), 1200);
+  }
+};
+
+function envia(k) {
+  clearTimeout(timers[k]);
+  if (voando[k]) return voando[k].promessa;
+  if (!pend[k] || !eu) return Promise.resolve();
+  const p = pend[k]; delete pend[k];
+  const voo = voando[k] = { valor: p.valor };
+  status();
+  voo.promessa = (async () => {
+    let ok = false;
+    try {
+      const final = await gravaNuvem(k, p.valor, p.base);
+      base[k] = p.valor; ok = true; falhou = null; ultimoOk = new Date();
+      if (final !== p.valor) {
+        LS.setItem(k, final);
+        const pg = paginaDe(k);
+        avisa(`Outra pessoa salvou ${NOME[k]} ao mesmo tempo que você. As duas alterações foram juntadas; atualize para ver tudo.`,
+          { botao: 'Atualizar', acao: () => recarrega(pg), id: 'remoto-' + pg });
+      }
+    } catch (e) {
+      console.error(e);
+      if (pend[k]) pend[k].base = p.base; else pend[k] = p;
+      falhou = e;
+      if (e && e.code === 'permission-denied')
+        avisa('A nuvem recusou a gravação (sem permissão). Talvez o seu acesso tenha sido alterado; recarregue a página.', { erro: true, id: 'perm' });
+    } finally {
+      delete voando[k]; salvaPend(); status();
+    }
+    if (ok && pend[k]) return envia(k);
+  })();
+  return voo.promessa;
+}
+function enviaTudo() { return Promise.all(Object.keys(pend).map(envia)); }
+setInterval(() => { if (eu && Object.keys(pend).length && !Object.keys(voando).length) enviaTudo(); }, 15000);
+window.addEventListener('online', () => { if (eu) enviaTudo(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && eu) enviaTudo(); });
+window.addEventListener('beforeunload', e => { if (eu && (Object.keys(pend).length || Object.keys(voando).length)) { e.preventDefault(); e.returnValue = ''; } });
+
+async function gravaNuvem(k, valor, valorBase, { substituir = false, resumo = null } = {}) {
+  const ref = doc(db, 'dados', k);
+  const hRef = doc(collection(db, 'historico'));
+  const vRef = doc(db, 'versoes', hRef.id);
+  let final = valor;
+  await runTransaction(db, async tx => {
+    const s = await tx.get(ref);
+    const remoto = s.exists() ? s.data().valor : null;
+    final = valor;
+    if (!substituir && MESCLA[k] && typeof remoto === 'string' && remoto !== valorBase && remoto !== valor)
+      final = mescla(valorBase, valor, remoto, MESCLA[k]);
+    if (final === remoto) return;
+    const quem = { uid: eu.uid, nome: eu.nome, email: eu.email, em: serverTimestamp() };
+    tx.set(ref, { valor: final, ...quem });
+    tx.set(hRef, { chave: k, resumo: resumo || descreve(k, valorBase, valor), ...quem });
+    tx.set(vRef, { chave: k, valor: final, uid: eu.uid });
+  });
+  ultimoMeu[k] = final;
+  return final;
+}
+
+/* junta duas listas: vale o que esta pessoa mudou; o resto vem da nuvem */
+function mescla(b, l, r, id) {
+  let B, L, R;
+  try { B = JSON.parse(b || '[]'); L = JSON.parse(l); R = JSON.parse(r); } catch (e) { return l; }
+  if (!Array.isArray(L) || !Array.isArray(R)) return l;
+  if (!Array.isArray(B)) B = [];
+  const chave = x => String(x && x[id]);
+  const mb = new Map(B.map(x => [chave(x), JSON.stringify(x)]));
+  const ml = new Map(L.map(x => [chave(x), x]));
+  if (ml.size !== L.length || mb.size !== B.length || new Set(R.map(chave)).size !== R.length) return l;
+  const out = [], vistos = new Set();
+  for (const x of R) {
+    const c = chave(x);
+    if (ml.has(c)) { const lx = ml.get(c); out.push(!mb.has(c) || mb.get(c) !== JSON.stringify(lx) ? lx : x); vistos.add(c); }
+    else if (mb.has(c)) { if (mb.get(c) !== JSON.stringify(x)) out.push(x); } /* removido aqui, mas mudado lá: fica */
+    else out.push(x); /* incluído por outra pessoa */
+  }
+  for (const x of L) { const c = chave(x); if (!vistos.has(c) && !(mb.has(c) && mb.get(c) === JSON.stringify(x))) out.push(x); }
+  return JSON.stringify(out);
+}
+
+function descreve(k, b, l) {
+  try {
+    const L = JSON.parse(l);
+    const lista = (arr, rot) => arr.slice(0, 4).map(rot).join(', ') + (arr.length > 4 ? ` e mais ${arr.length - 4}` : '');
+    const difLista = (B, L, chave, rot) => {
+      const mb = new Map(B.map(x => [chave(x), JSON.stringify(x)])), ml = new Set(L.map(chave));
+      const novos = L.filter(x => !mb.has(chave(x)));
+      const mud = L.filter(x => mb.has(chave(x)) && mb.get(chave(x)) !== JSON.stringify(x));
+      const rem = B.filter(x => !ml.has(chave(x)));
+      const p = [];
+      if (novos.length) p.push('Incluído: ' + lista(novos, rot));
+      if (mud.length) p.push('Alterado: ' + lista(mud, rot));
+      if (rem.length) p.push('Excluído: ' + lista(rem, rot));
+      return p.join(' · ');
+    };
+    const arr = s => { try { const x = JSON.parse(s || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+    if (MESCLA[k] && Array.isArray(L)) {
+      const id = MESCLA[k];
+      const rot = k === 'usl_fungicida_sessions' ? (x => 'dia ' + dataBR(x.data)) : (x => 'OS ' + x.os);
+      return difLista(arr(b), L, x => String(x && x[id]), rot) || 'Salvo sem mudanças';
+    }
+    if ((k === 'planoVooUSL.v2') && L && Array.isArray(L.avioes)) {
+      const osDe = v => { try { return (JSON.parse(v).avioes || []).flatMap(a => (a.lista || []).map(o => ({ ...o, av: a.nome, cap: a.cap }))); } catch (e) { return []; } };
+      const d = difLista(osDe(b), osDe(l), o => String(o.os), o => 'OS ' + o.os);
+      const n = L.avioes.reduce((s, a) => s + (a.lista || []).length, 0);
+      return (d ? d + ' · ' : 'Ordem, áreas ou aeronaves ajustadas · ') + `${n} OS em ${L.avioes.length} aeronave(s)`;
+    }
+    if (k === 'usl_fungicida_config' && L) return 'Total da campanha: ' + (L.totalCampanha ?? '—') + ' ha';
+    if (Array.isArray(L)) return `${L.length} item(ns)`;
+  } catch (e) {}
+  return 'Alterado';
+}
+
+/* ---------- alterações feitas por outras pessoas ---------- */
+function escutaDados() {
+  desliga.push(onSnapshot(collection(db, 'dados'), snap => {
+    snap.docChanges().forEach(ch => {
+      if (ch.type === 'removed' || ch.doc.metadata.hasPendingWrites) return;
+      const k = ch.doc.id; if (!CHAVES.includes(k)) return;
+      const d = ch.doc.data(), v = d.valor;
+      if (typeof v !== 'string' || v === LS.getItem(k) || v === ultimoMeu[k]) return;
+      LS.setItem(k, v);
+      const pg = paginaDe(k);
+      if (!frames[pg]) { if (!pend[k]) base[k] = v; return; }
+      const quando = d.em && d.em.toDate ? ' às ' + hora(d.em.toDate()) : '';
+      avisa(`${d.nome || d.email || 'Outra pessoa'} alterou ${NOME[k]}${quando}.`,
+        { botao: 'Atualizar', acao: () => recarrega(pg), id: 'remoto-' + pg });
+    });
+  }, e => console.warn('escuta dados', e)));
+}
+
+function status() {
+  const el = $('#status'), n = Object.keys(pend).length, v = Object.keys(voando).length;
+  let cls = '', txt;
+  if (n && (falhou || !navigator.onLine)) { cls = 'erro'; txt = `${n} alteração(ões) aguardando conexão`; }
+  else if (n || v) { cls = 'salvando'; txt = 'Salvando…'; }
+  else txt = ultimoOk ? 'Salvo às ' + hora(ultimoOk) : 'Tudo salvo';
+  el.className = cls; el.querySelector('b').textContent = txt; el.title = txt;
+}
+
+async function sair() {
+  if (Object.keys(pend).length || Object.keys(voando).length) {
+    $('#sair').disabled = true; await enviaTudo().catch(() => {}); $('#sair').disabled = false;
+    if (Object.keys(pend).length && !confirm('Há alterações que ainda não chegaram à nuvem (sem conexão). Se sair agora, elas ficam guardadas só neste aparelho até você entrar de novo. Sair mesmo assim?')) return;
+  }
+  CHAVES.forEach(k => LS.removeItem(k));
+  await signOut(auth);
+}
+
+/* ---------- aba Alterações ---------- */
+let histUltimo = null, histLinhas = [];
+$('#h-atualizar').onclick = () => carregaHistorico();
+$('#h-mais').onclick = () => carregaHistorico(true);
+$('#h-filtro').onchange = () => renderHistorico();
+async function carregaHistorico(mais = false) {
+  const tb = $('#h-linhas');
+  if (!mais) { histUltimo = null; histLinhas = []; tb.innerHTML = '<tr><td colspan="5" class="vazio">Carregando…</td></tr>'; }
+  try {
+    const q = mais && histUltimo
+      ? query(collection(db, 'historico'), orderBy('em', 'desc'), startAfter(histUltimo), limit(60))
+      : query(collection(db, 'historico'), orderBy('em', 'desc'), limit(60));
+    const s = await getDocs(q);
+    s.forEach(d => histLinhas.push({ id: d.id, ...d.data() }));
+    histUltimo = s.docs[s.docs.length - 1] || histUltimo;
+    $('#h-mais').hidden = s.size < 60;
+    renderHistorico();
+  } catch (e) { console.error(e); tb.innerHTML = '<tr><td colspan="5" class="vazio">Não foi possível carregar (sem conexão?).</td></tr>'; }
+}
+function renderHistorico() {
+  const f = $('#h-filtro').value;
+  const linhas = histLinhas.filter(h => !f || paginaDe(h.chave || '') === f);
+  $('#h-linhas').innerHTML = linhas.length ? linhas.map(h => {
+    const d = h.em && h.em.toDate ? h.em.toDate() : null, pg = paginaDe(h.chave || '');
+    return `<tr><td style="white-space:nowrap">${d ? esc(dataHora(d)) : '—'}</td>
+      <td>${esc(h.nome || '')}<small class="opc">${esc(h.email || '')}</small></td>
+      <td><span class="tag ${pg}">${esc(TITULO[pg])}</span><small>${esc((NOME[h.chave] || h.chave || '').replace(/^.*? — /, ''))}</small></td>
+      <td>${esc(h.resumo || '')}</td>
+      <td class="acoes">${eu && eu.admin ? `<button class="btn peq" data-restaurar="${esc(h.id)}">Voltar a esta versão</button>` : ''}</td></tr>`;
+  }).join('') : '<tr><td colspan="5" class="vazio">Nenhuma alteração registrada ainda.</td></tr>';
+}
+$('#h-linhas').addEventListener('click', async e => {
+  const id = e.target.dataset.restaurar; if (!id) return;
+  const h = histLinhas.find(x => x.id === id); if (!h) return;
+  const d = h.em && h.em.toDate ? dataHora(h.em.toDate()) : '';
+  if (!confirm(`Voltar “${NOME[h.chave] || h.chave}” para como estava em ${d} (salvo por ${h.nome})?\n\nA versão atual continua guardada no histórico.`)) return;
+  e.target.disabled = true;
+  try {
+    const v = await getDoc(doc(db, 'versoes', id));
+    if (!v.exists()) throw new Error('versão não encontrada');
+    await substitui(h.chave, v.data().valor, `Voltou para a versão de ${d} (${h.nome})`);
+    avisa('Versão restaurada.');
+    carregaHistorico();
+  } catch (err) { console.error(err); avisa('Não foi possível restaurar: ' + (err.message || err), { erro: true }); e.target.disabled = false; }
+});
+async function substitui(k, valor, resumo) {
+  await envia(k);
+  delete pend[k]; salvaPend();
+  await gravaNuvem(k, valor, null, { substituir: true, resumo });
+  LS.setItem(k, valor); base[k] = valor;
+  const pg = paginaDe(k);
+  if (frames[pg]) frames[pg].contentWindow.location.reload();
+}
+
+$('#h-exportar').onclick = async () => {
+  const saida = { _sistema: 'aplicacao-aerea', _exportadoEm: new Date().toISOString() };
+  try {
+    const s = await getDocs(collection(db, 'dados'));
+    s.forEach(d => { if (CHAVES.includes(d.id)) saida[d.id] = d.data().valor; });
+  } catch (e) { CHAVES.forEach(k => { const v = LS.getItem(k); if (v != null) saida[k] = v; }); }
+  const blob = new Blob([JSON.stringify(saida, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `aplicacao-aerea-copia-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
+/* ---------- aba Usuários (administrador) ---------- */
+let usuarios = [], pendentesVistos = null;
+function escutaUsuarios() {
+  desliga.push(onSnapshot(collection(db, 'usuarios'), s => {
+    usuarios = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    const esperando = usuarios.filter(u => u.status === 'pendente');
+    const b = $('#badge-usuarios'); b.hidden = !esperando.length; b.textContent = esperando.length;
+    if (!pendentesVistos && esperando.length)
+      avisa(`${esperando.length} cadastro(s) aguardando aprovação.`, { botao: 'Ver', acao: () => abre('usuarios'), id: 'pendentes' });
+    if (pendentesVistos) esperando.filter(u => !pendentesVistos.has(u.id)).forEach(u =>
+      avisa(`${u.nome || u.email} criou uma conta e está aguardando aprovação.`, { botao: 'Ver', acao: () => abre('usuarios') }));
+    pendentesVistos = new Set(esperando.map(u => u.id));
+    if (abaAtual === 'usuarios') renderUsuarios();
+  }, e => console.warn('escuta usuários', e)));
+}
+function renderUsuarios() {
+  const ordem = { pendente: 0, aprovado: 1, bloqueado: 2 };
+  const l = usuarios.slice().sort((a, b) => (ordem[a.status] ?? 3) - (ordem[b.status] ?? 3) || String(a.nome).localeCompare(String(b.nome)));
+  $('#u-linhas').innerHTML = l.length ? l.map(u => {
+    const d = u.criadoEm && u.criadoEm.toDate ? u.criadoEm.toDate().toLocaleDateString('pt-BR') : '—';
+    const souEu = eu && u.id === eu.uid;
+    const acoes = [];
+    if (u.status !== 'aprovado') acoes.push(`<button class="btn peq pri" data-u="${u.id}" data-f="aprovar">Aprovar</button>`);
+    if (u.status !== 'bloqueado' && !souEu) acoes.push(`<button class="btn peq perigo" data-u="${u.id}" data-f="bloquear">Bloquear</button>`);
+    return `<tr><td>${esc(u.nome || '—')}${souEu ? ' <small style="display:inline">(você)</small>' : ''}<small>${esc(u.email || '')}</small></td>
+      <td class="opc">${esc(d)}</td>
+      <td><span class="tag ${esc(u.status)}">${esc(u.status || '?')}</span></td>
+      <td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-u="${u.id}" data-f="admin" ${u.admin ? 'checked' : ''} ${souEu || u.status !== 'aprovado' ? 'disabled' : ''}> ${u.admin ? 'sim' : 'não'}</label></td>
+      <td class="acoes">${acoes.join(' ')}</td></tr>`;
+  }).join('') : '<tr><td colspan="5" class="vazio">Nenhum usuário.</td></tr>';
+}
+$('#u-linhas').addEventListener('click', async e => {
+  const el = e.target, id = el.dataset.u, f = el.dataset.f; if (!id || !f) return;
+  const u = usuarios.find(x => x.id === id); if (!u) return;
+  let mud = null;
+  if (f === 'aprovar') mud = { status: 'aprovado' };
+  if (f === 'bloquear') { if (!confirm(`Bloquear o acesso de ${u.nome || u.email}?`)) return; mud = { status: 'bloqueado', admin: false }; }
+  if (f === 'admin') {
+    if (el.checked && !confirm(`Tornar ${u.nome || u.email} administrador? Ele poderá aprovar e bloquear pessoas e restaurar versões.`)) { el.checked = false; return; }
+    mud = { admin: el.checked };
+  }
+  if (!mud) return;
+  el.disabled = true;
+  try { await updateDoc(doc(db, 'usuarios', id), mud); }
+  catch (err) { console.error(err); avisa('Não foi possível alterar: ' + (err.code || err.message), { erro: true }); renderUsuarios(); }
+});
+
+$('#u-importar').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  const m = $('#u-imp-msg'); m.className = 'msg'; m.textContent = 'Lendo…';
+  try {
+    const obj = JSON.parse(await file.text());
+    const ks = CHAVES.filter(k => obj[k] != null);
+    if (!ks.length) throw new Error('o arquivo não tem nenhum dado deste sistema');
+    if (!confirm('Substituir na nuvem:\n\n• ' + ks.map(k => NOME[k]).join('\n• ') + '\n\nAs versões atuais continuam guardadas em Alterações.')) { m.textContent = ''; return; }
+    for (const k of ks) {
+      const v = typeof obj[k] === 'string' ? obj[k] : JSON.stringify(obj[k]);
+      JSON.parse(v);
+      m.textContent = 'Enviando ' + NOME[k] + '…';
+      await substitui(k, v, 'Importado do arquivo ' + file.name);
+    }
+    m.className = 'msg ok'; m.textContent = `Pronto: ${ks.length} item(ns) importado(s).`;
+  } catch (err) { console.error(err); m.className = 'msg err'; m.textContent = 'Não foi possível importar: ' + (err.message || err); }
+};
+</script>
+</body>
+</html>
