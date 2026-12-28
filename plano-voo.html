@@ -711,6 +711,10 @@ button{font-family:inherit}
 #baixar{width:100%;background:#27382e;border:1px solid #3c5146;color:var(--txt);border-radius:8px;
  padding:9px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:5px}
 #baixar:hover{background:#31453a}#baixar:disabled{opacity:.6;cursor:default}
+#tiraAplic{width:100%;background:#3d3317;border:1px solid #6b5a22;color:var(--txt);border-radius:8px;
+ padding:9px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:5px}
+#tiraAplic:hover{background:#4a3e1b}
+#mAplic.ok{color:#8ee8a6}#mAplic.erro{color:#ff9478}
 .imgsel{display:none;align-items:center;gap:8px;margin-bottom:6px}
 .imgsel label{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
 .dica{font-size:10.5px;color:var(--dim);line-height:1.5;margin:0 0 13px}
@@ -808,6 +812,8 @@ Pista fixa. A sobra de cada carga abre a OS seguinte; a sequência só muda quan
  <div class="kpi"><b id="kVo">—</b><span>voos</span></div>
  <div class="kpi"><b id="kKm">—</b><span>deslocamento</span></div>
 </div>
+<button id="tiraAplic">Tirar do plano o que já foi aplicado</button>
+<p class="dica" id="mAplic">Usa o Registro diário e o Acompanhamento: a OS concluída sai do plano e a OS começada fica só com a área que falta. Depois é só baixar a imagem nova.</p>
 <div class="imgsel" id="boxImg"><label for="selImg">Imagem de</label><select id="selImg"></select></div>
 <button id="baixar">Baixar imagem do mapa (PNG)</button>
 <p class="dica">Gera só o mapa, sem estas listas, no enquadramento que estiver na tela.</p>
@@ -884,7 +890,9 @@ try{if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectU
 let AV=[], SEL=null, MIN=30, aba='S';
 const validaOS=o=>!!(o&&isFinite(o.os)&&isFinite(o.ha)&&o.ha>0&&isFinite(o.lat)&&isFinite(o.lon));
 const validaAv=a=>!!(a&&a.id&&Array.isArray(a.lista)&&a.cap>0);
-const limpaOS=o=>({os:+o.os,fz:o.fz||('OS '+o.os),cu:o.cu||o.fz||('OS '+o.os),ha:+o.ha,lat:+o.lat,lon:+o.lon});
+/* kml = área total da OS; ha = o que ainda falta aplicar (pode ser menor depois de "Tirar do plano o que já foi aplicado") */
+const limpaOS=o=>Object.assign({os:+o.os,fz:o.fz||('OS '+o.os),cu:o.cu||o.fz||('OS '+o.os),ha:+o.ha,lat:+o.lat,lon:+o.lon},
+  isFinite(o.kml)&&o.kml>0?{kml:+o.kml}:{});
 function estadoPadrao(){
   AV=[{id:'a1',nome:'Avião 1',cap:63,cor:CORES[0],lista:PADRAO.map(o=>Object.assign({},o))}];SEL='a1';}
 function guarda(){try{localStorage.setItem(CHAVE,JSON.stringify({v:2,sel:SEL,min:MIN,
@@ -1472,6 +1480,44 @@ bt.onclick=async()=>{
       fim('Imagem baixada',2200);
     }
   }catch(e){console.error(e);fim('Não foi possível gerar',2600);}
+};
+/* ---------- ligação com o Acompanhamento e o Registro diário ---------- */
+const listaLS=k=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return Array.isArray(v)?v:[];}catch(e){return [];}};
+/* aplicado de cada OS = o que já tinha antes do sistema (Acompanhamento) + o que foi lançado no Registro diário */
+function tiraAplicado(){
+  carregaEstado();
+  const ac=new Map(listaLS('usl_acomp').map(x=>[+x.os,x]));
+  const reg=new Map();
+  listaLS('usl_fungicida_sessions').forEach(d=>(d.fazendas||[]).forEach(f=>{const k=+f.os;reg.set(k,(reg.get(k)||0)+(+f.area||0));}));
+  const cad=new Map(listaLS('usl_fungicida_farms').map(f=>[+f.os,+f.area]));
+  const saiu=[],ajust=[];
+  AV.forEach(a=>{a.lista=a.lista.filter(o=>{
+    const c=ac.get(o.os),apl=(c?(+c.antes||0):0)+(reg.get(o.os)||0);
+    if(!(apl>0.004))return true;
+    const total=c&&c.area>0?+c.area:o.kml>0?o.kml:cad.get(o.os)>0?cad.get(o.os):o.ha;
+    const falta=Math.round((total-apl)*100)/100;
+    if(falta<=0.01){saiu.push(o.os);return false;}
+    if(!(o.kml>0))o.kml=total;
+    if(Math.abs(o.ha-falta)>0.004){o.ha=falta;ajust.push(o.os);}
+    return true;});});
+  const m=document.getElementById('mAplic'),l=a=>a.slice(0,10).join(', ')+(a.length>10?' e mais '+(a.length-10):'');
+  if(saiu.length||ajust.length){guarda();atualiza();
+    m.className='dica ok';
+    m.textContent=[saiu.length?`Saíram ${saiu.length} OS concluída${saiu.length>1?'s':''} (OS ${l(saiu)}).`:'',
+      ajust.length?`Ficaram só com o que falta: OS ${l(ajust)}.`:'','Agora é só baixar a imagem nova.'].filter(Boolean).join(' ');
+  }else{m.className='dica';
+    m.textContent='Nada mudou: nenhuma OS do plano tem aplicação nova lançada no Registro diário ou no Acompanhamento.';}
+}
+document.getElementById('tiraAplic').onclick=tiraAplicado;
+/* o painel chama ao voltar para esta aba e quando o Acompanhamento manda OS para cá */
+window.uslAtualizaDeFora=()=>{carregaEstado();atualiza();};
+window.uslRecebeOS=(json,avId)=>{
+  carregaEstado();
+  const l=JSON.parse(json),dest=avPorId(avId)||destino(),novas=[],ja=[],ok=[];
+  l.forEach(x=>{const o=limpaOS(x);if(!validaOS(o))return;
+    if(acha(o.os)||ok.some(y=>y.os===o.os)){ja.push(o.os);return;}ok.push(o);novas.push(o.os);});
+  if(ok.length){addLote(dest,ok);guarda();atualiza();enquadra();}
+  return JSON.stringify({novas,ja,av:AV.length>1?dest.nome:''});
 };
 carregaEstado();atualiza();enquadra();
 </script></body></html>

@@ -14,7 +14,7 @@ service cloud.firestore {
     function chaveValida(k) {
       return k in ['planoVooUSL.v2', 'planoVooUSL.v1', 'planoVooUSL.padrao',
                    'usl_fungicida_sessions', 'usl_fungicida_farms', 'usl_fungicida_config',
-                   'usl_fungicida_padrao', 'usl_fungicida_receita'];
+                   'usl_fungicida_padrao', 'usl_fungicida_receita', 'usl_acomp'];
     }
 
     // Contas. Quem se cadastra entra como "pendente"; só um administrador aprova.

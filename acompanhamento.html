@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* Liga esta página ao painel (index.html): cada gravação das chaves do sistema
+   é repassada ao painel, que envia para a nuvem com o nome de quem alterou.
+   Aberta fora do painel, a página não grava nada e vai para o login. */
+(function () {
+  var CHAVES = /^(planoVooUSL\.|usl_fungicida_|usl_acomp$)/;
+  var proto = Storage.prototype, gravaOriginal = proto.setItem, painel = null;
+  try { if (window.parent !== window && window.parent.USL) painel = window.parent.USL; } catch (e) { painel = null; }
+  if (!painel) {
+    proto.setItem = function (k, v) {
+      if (this === window.localStorage && CHAVES.test(k)) return;
+      return gravaOriginal.call(this, k, v);
+    };
+    location.replace('index.html#' + encodeURIComponent(location.pathname.split('/').pop()));
+    return;
+  }
+  proto.setItem = function (k, v) {
+    gravaOriginal.call(this, k, v);
+    if (this === window.localStorage && CHAVES.test(k)) {
+      try { painel.alterou(String(k), String(v)); } catch (e) { console.error(e); }
+    }
+  };
+})();
+</script>
+<title>Acompanhamento geral</title>
+<style>
+:root{--bg:#0e1511;--panel:#15201a;--panel2:#1b2922;--line:#2a3a30;--line2:#3c5146;--txt:#e8f0ea;--dim:#9db0a4;
+  --ac:#ffd23f;--ok:#5fd68a;--warn:#ffb547;--err:#ff6b5b;--blue:#8fd0ff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.pagina{padding:20px 20px 60px;max-width:1500px;margin:0 auto}
+h1{font-size:18px;margin:0 0 4px}
+.sub{color:var(--dim);font-size:13px;margin:0 0 16px;line-height:1.5}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 13px}
+.card b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.card span{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px}
+.caixa{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:18px;overflow:hidden}
+.caixa>h2{font-size:13px;margin:0;padding:10px 12px;background:var(--panel2);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:8px}
+.caixa>h2 em{font-style:normal;font-weight:500;color:var(--dim);font-size:12px;margin-left:auto}
+.corpo{padding:12px}
+.rolagem{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:10.5px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.4px;
+  padding:8px 10px;background:var(--panel2);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-top:1px solid #1f2d26;vertical-align:top}
+tfoot td{font-weight:700;background:var(--panel2)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td small{display:block;color:var(--dim);font-size:11.5px;margin-top:2px;line-height:1.4}
+td.prod{min-width:340px}
+td.prod small{max-width:520px}
+tr.concl td{color:#a9bcb0}
+tr.marcada td{background:#1d2c23}
+.barrap{display:flex;align-items:center;gap:7px;min-width:110px}
+.barrap div{flex:1;height:7px;background:#0f1813;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.barrap i{display:block;height:100%;background:var(--ok)}
+.barrap span{font-size:11.5px;width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;white-space:nowrap;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:600;margin:0 3px 3px 0}
+.tag.fazer{background:#2a2f2c;color:#cfd9d2}
+.tag.andam{background:#3d3317;color:var(--ac)}
+.tag.concl{background:#1f3b2a;color:var(--ok)}
+.tag.plano{background:#3d3317;color:var(--ac)}
+.tag.registro{background:#1d3040;color:var(--blue)}
+.tag.semcoord{background:#3d1f1b;color:#ffb1a8}
+.barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.barra.sel{background:#1a271f}
+select,input[type=text],input:not([type]),textarea{background:#0f1813;border:1px solid var(--line);color:var(--txt);
+  border-radius:8px;padding:7px 9px;font-size:13px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);outline-offset:-1px}
+#f-busca{flex:1;min-width:200px}
+.btn{background:#27382e;border:1px solid var(--line2);color:var(--txt);border-radius:8px;padding:7px 12px;font-weight:600;font-size:12.5px}
+.btn:hover:not(:disabled){background:#31453a}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#1a1300}
+.btn.peq{padding:3px 8px;font-size:11.5px}
+.btn.perigo{border-color:#6b3a33;color:#ffb1a8}
+.msg{font-size:12.5px;line-height:1.5;padding:9px 12px;border-bottom:1px solid var(--line)}
+.msg:empty{display:none}
+.msg.ok{color:var(--ok)}.msg.err{color:#ffb1a8}
+.msg .btn{margin-left:8px}
+.vazio{color:var(--dim);padding:22px 12px;text-align:center;font-size:13px;line-height:1.6}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--ac);cursor:pointer;margin:0}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grade h3{font-size:12.5px;margin:0 0 10px;color:var(--txt)}
+label.c{display:block;font-size:12px;color:var(--dim);margin-bottom:10px}
+label.c input,label.c textarea,label.c select{display:block;width:100%;margin-top:4px}
+.lin{display:flex;gap:10px}.lin>*{flex:1;min-width:0}
+textarea{width:100%;min-height:90px;resize:vertical}
+input[type=file]{font-size:12px;color:var(--dim);margin-top:5px;max-width:100%}
+input[type=file]::file-selector-button{background:#27382e;border:1px solid var(--line2);color:var(--txt);
+  border-radius:7px;padding:6px 10px;margin-right:8px;font-weight:600;cursor:pointer}
+.dica{font-size:11.5px;color:var(--dim);line-height:1.45;margin:4px 0 0}
+details{margin-top:6px}
+summary{cursor:pointer;font-size:12px;color:var(--dim)}
+#a-res{margin-top:10px;font-size:12.5px;line-height:1.55}
+#a-res div{padding:3px 0}
+#a-res .ok{color:var(--ok)}#a-res .av{color:var(--warn)}#a-res .er{color:#ffb1a8}
+.acoes{white-space:nowrap;text-align:right}
+@media(max-width:900px){
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grade{grid-template-columns:1fr}
+  .opc{display:none}
+  .pagina{padding:14px 10px 50px}
+}
+</style>
+</head>
+<body>
+<div class="pagina">
+  <h1>Acompanhamento geral</h1>
+  <p class="sub">Lance aqui as OS de cada envio com o tratamento e os produtos. Daqui você marca as OS e manda para o
+    <b>Plano de voo</b> e para o <b>Registro diário</b>. O aplicado é calculado sozinho: o que já tinha sido aplicado antes do sistema
+    mais o que for lançado no Registro diário.</p>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="caixa"><h2>Resumo por envio</h2>
+    <div class="rolagem"><table>
+      <thead><tr><th>Envio</th><th class="num">OS</th><th class="num">Área KML (ha)</th><th class="num">Aplicado (ha)</th><th>Progresso</th><th class="num">Falta (ha)</th></tr></thead>
+      <tbody id="t-envios"></tbody><tfoot id="t-enviosTot"></tfoot>
+    </table></div>
+  </div>
+
+  <div class="caixa"><h2>OS por envio e tratamento <em id="nLista"></em></h2>
+    <div class="barra">
+      <select id="f-envio" aria-label="Envio"><option value="">Todos os envios</option></select>
+      <select id="f-sit" aria-label="Situação">
+        <option value="faltando">Faltando aplicar</option>
+        <option value="">Todas as situações</option>
+        <option value="fazer">A fazer</option>
+        <option value="andam">Em andamento</option>
+        <option value="concl">Concluídas</option>
+      </select>
+      <input id="f-busca" type="text" placeholder="Buscar OS, fazenda, tratamento ou produto">
+    </div>
+    <div class="barra sel">
+      <b id="nSel" style="font-size:12.5px">Nenhuma OS marcada</b>
+      <span style="flex:1"></span>
+      <select id="selAv" aria-label="Aeronave do plano de voo"></select>
+      <button class="btn pri" id="bPlano" disabled>Mandar para o Plano de voo</button>
+      <button class="btn" id="bReg" disabled>Mandar para o Registro diário</button>
+      <button class="btn" id="bDesmarca" disabled>Desmarcar</button>
+    </div>
+    <div class="msg" id="mSel"></div>
+    <div class="rolagem"><table>
+      <thead><tr><th><input type="checkbox" id="marcaTodas" aria-label="Marcar todas as OS da lista"></th>
+        <th>Envio</th><th>OS</th><th>Fazenda / tratamento</th><th class="num">Área KML</th><th class="num">Aplicado</th>
+        <th class="num">Falta</th><th>Progresso</th><th>Situação</th><th>Está em</th><th></th></tr></thead>
+      <tbody id="t-os"></tbody><tfoot id="t-osTot"></tfoot>
+    </table></div>
+  </div>
+
+  <div class="caixa" id="cxAdd"><h2 id="addTitulo">Adicionar OS</h2>
+    <div class="corpo grade">
+      <div>
+        <h3>Trazer de arquivo</h3>
+        <label class="c">Envio das OS novas
+          <input id="a-envio" type="text" placeholder="Envio 23/12"></label>
+        <label class="c">PDF das OS (pode escolher vários)
+          <input type="file" id="a-pdf" accept="application/pdf,.pdf" multiple>
+          <span class="dica">Lê o número, as fazendas, o tratamento, os produtos, a área do KML e a coordenada (usada no Plano de voo).
+            Se a OS já estiver aqui, só completa o que faltar, como a coordenada.</span></label>
+        <label class="c">Planilha de acompanhamento (.xlsx)
+          <input type="file" id="a-xlsx" accept=".xlsx,.xlsm,.xls">
+          <span class="dica">Lê a aba “Acompanhamento”: envio, OS, fazenda, tratamento, área KML, aplicado e produtos.
+            O aplicado da planilha entra como “aplicado antes do sistema”, sem contar duas vezes o que já estiver no Registro diário.</span></label>
+        <details><summary>Ou colar linhas copiadas do Excel</summary>
+          <textarea id="a-cola" placeholder="Copie as linhas da planilha (colunas Envio até Produtos, com ou sem o cabeçalho) e cole aqui."></textarea>
+          <button class="btn" id="bCola" type="button" style="margin-top:6px">Ler as linhas coladas</button>
+        </details>
+        <div id="a-res"></div>
+      </div>
+      <div>
+        <h3 id="formTitulo">Digitar uma OS</h3>
+        <div class="lin">
+          <label class="c">OS<input id="m-os" inputmode="numeric" placeholder="0000"></label>
+          <label class="c">Envio<input id="m-envio" type="text" placeholder="Envio 23/12"></label>
+        </div>
+        <label class="c">Fazenda<input id="m-faz" type="text" placeholder="Nome da fazenda"></label>
+        <div class="lin">
+          <label class="c">Tratamento<input id="m-trat" type="text" placeholder="T1"></label>
+          <label class="c">Área KML (ha)<input id="m-area" inputmode="decimal" placeholder="0,00"></label>
+          <label class="c">Aplicado antes do sistema (ha)<input id="m-antes" inputmode="decimal" placeholder="0,00"></label>
+        </div>
+        <label class="c">Produtos e doses por ha
+          <input id="m-prod" type="text" placeholder="Altacor 0,06 kg + Priori Top 0,6 L"></label>
+        <div class="lin">
+          <label class="c">Latitude<input id="m-lat" inputmode="decimal" placeholder="-22.00000"></label>
+          <label class="c">Longitude<input id="m-lon" inputmode="decimal" placeholder="-49.00000"></label>
+        </div>
+        <button class="btn pri" id="bSalva" type="button">Adicionar OS</button>
+        <button class="btn" id="bCancela" type="button" hidden>Cancelar</button>
+        <span class="dica" id="mForm" style="margin-left:8px"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const CH = 'usl_acomp';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const br = (v, d = 2) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const dose = v => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+const r2 = v => Math.round(v * 100) / 100;
+/* número escrito do jeito brasileiro (1.315,06) ou com ponto (1315.06) */
+function num(v) {
+  if (typeof v === 'number') return v;
+  let s = String(v ?? '').trim().replace(/\s/g, '').replace(/ha$/i, '');
+  if (!s) return NaN;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  return parseFloat(s);
+}
+const lista = k => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+const objeto = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+
+let OS = [];                 /* {os, envio, fazenda, trat, area, antes, produtos:[{nome,dose,un}], lat, lon} */
+let marcadas = new Set();
+let editando = null;
+
+function le() {
+  OS = lista(CH).filter(x => x && isFinite(+x.os)).map(x => ({
+    os: +x.os, envio: String(x.envio || ''), fazenda: String(x.fazenda || ''), trat: String(x.trat || ''),
+    area: +x.area || 0, antes: +x.antes || 0, produtos: Array.isArray(x.produtos) ? x.produtos : [],
+    ...(isFinite(x.lat) && isFinite(x.lon) && x.lat !== null && x.lon !== null ? { lat: +x.lat, lon: +x.lon } : {})
+  }));
+}
+function grava() { localStorage.setItem(CH, JSON.stringify(OS)); }
+
+/* ---------- o que já foi aplicado ---------- */
+function aplicadoNoRegistro() {
+  const m = new Map();
+  lista('usl_fungicida_sessions').forEach(d => (d.fazendas || []).forEach(f => {
+    const k = +f.os; if (isFinite(k)) m.set(k, (m.get(k) || 0) + (+f.area || 0));
+  }));
+  return m;
+}
+function noPlano() {
+  const m = new Map(), p = objeto('planoVooUSL.v2');
+  if (p && Array.isArray(p.avioes)) p.avioes.forEach(a => (a.lista || []).forEach(o => m.set(+o.os, a.nome)));
+  return m;
+}
+function noRegistro() { return new Set(lista('usl_fungicida_farms').map(f => +f.os)); }
+function situacao(x, reg) {
+  const r = reg.get(x.os) || 0, apl = x.antes + r, falta = Math.max(0, r2(x.area - apl));
+  const pct = x.area > 0 ? Math.min(100, apl / x.area * 100) : 0;
+  const sit = x.area > 0 && falta <= 0.01 ? 'concl' : apl > 0.004 ? 'andam' : 'fazer';
+  return { reg: r, apl, falta: sit === 'concl' ? 0 : falta, pct, sit };
+}
+const NOME_SIT = { fazer: 'A fazer', andam: 'Em andamento', concl: 'Concluída' };
+const prodTxt = ps => (ps || []).map(p => p.dose != null && isFinite(p.dose) ? `${p.nome} ${dose(p.dose)} ${p.un || ''}`.trim() : p.nome).join(' + ');
+function prodDeTexto(t) {
+  return String(t || '').split(/\s+\+\s+|\s*;\s*|\n/).map(s => s.trim()).filter(Boolean).map(s => {
+    const m = s.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*(L|kg|g|mL|ml|pct|un|sc|t)\b\.?(?:\s*\/\s*ha)?$/i);
+    return m ? { nome: m[1].trim(), dose: num(m[2]), un: m[3] } : { nome: s, dose: null, un: '' };
+  });
+}
+const temCoord = x => isFinite(x.lat) && isFinite(x.lon);
+const envios = () => [...new Set(OS.map(x => x.envio || '(sem envio)'))];
+
+/* ---------- desenho ---------- */
+const barra = p => `<div class="barrap"><div><i style="width:${p.toFixed(1)}%"></i></div><span>${br(p, 0)}%</span></div>`;
+function pinta() {
+  const reg = aplicadoNoRegistro(), pl = noPlano(), rg = noRegistro();
+  const S = new Map(OS.map(x => [x.os, situacao(x, reg)]));
+  marcadas = new Set([...marcadas].filter(o => S.has(o)));
+
+  /* cartões */
+  const tA = OS.reduce((s, x) => s + x.area, 0), tP = OS.reduce((s, x) => s + Math.min(S.get(x.os).apl, x.area), 0);
+  const tF = OS.reduce((s, x) => s + S.get(x.os).falta, 0), nC = OS.filter(x => S.get(x.os).sit === 'concl').length;
+  $('#cards').innerHTML = [
+    [OS.length + (OS.length ? ` <small style="font-size:12px;color:var(--dim)">(${nC} concluída${nC === 1 ? '' : 's'})</small>` : ''), 'OS lançadas'],
+    [br(tA), 'Área KML (ha)'], [br(tP), 'Aplicado (ha)'], [br(tF), 'Falta (ha)'],
+    [br(tA > 0 ? tP / tA * 100 : 0, 0) + '%', 'Concluído']
+  ].map(([v, t]) => `<div class="card"><b>${v}</b><span>${t}</span></div>`).join('');
+
+  /* resumo por envio */
+  const env = envios();
+  $('#t-envios').innerHTML = env.map(e => {
+    const xs = OS.filter(x => (x.envio || '(sem envio)') === e);
+    const a = xs.reduce((s, x) => s + x.area, 0), p = xs.reduce((s, x) => s + Math.min(S.get(x.os).apl, x.area), 0);
+    const f = xs.reduce((s, x) => s + S.get(x.os).falta, 0);
+    return `<tr><td><b>${esc(e)}</b></td><td class="num">${xs.length}</td><td class="num">${br(a)}</td><td class="num">${br(p)}</td>
+      <td>${barra(a > 0 ? Math.min(100, p / a * 100) : 0)}</td><td class="num">${br(f)}</td></tr>`;
+  }).join('') || `<tr><td colspan="6" class="vazio">Nenhuma OS lançada ainda. Use “Adicionar OS”, logo abaixo.</td></tr>`;
+  $('#t-enviosTot').innerHTML = env.length > 1 ? `<tr><td>Total</td><td class="num">${OS.length}</td><td class="num">${br(tA)}</td>
+    <td class="num">${br(tP)}</td><td>${barra(tA > 0 ? tP / tA * 100 : 0)}</td><td class="num">${br(tF)}</td></tr>` : '';
+
+  /* filtro de envio */
+  const fe = $('#f-envio'), atual = fe.value;
+  fe.innerHTML = '<option value="">Todos os envios</option>' + env.map(e => `<option>${esc(e)}</option>`).join('');
+  fe.value = env.includes(atual) ? atual : '';
+
+  /* lista de OS */
+  const vis = visiveis(S);
+  $('#nLista').textContent = vis.length === OS.length ? `${OS.length} OS` : `${vis.length} de ${OS.length} OS`;
+  $('#t-os').innerHTML = vis.map(x => {
+    const s = S.get(x.os), m = marcadas.has(x.os);
+    const onde = (pl.has(x.os) ? `<span class="tag plano" title="${esc(pl.get(x.os))}">Plano</span>` : '') +
+      (rg.has(x.os) ? '<span class="tag registro">Registro</span>' : '') +
+      (!temCoord(x) ? '<span class="tag semcoord" title="Sem coordenada: anexe o PDF da OS ou edite para digitar">sem coordenada</span>' : '');
+    const det = [s.reg > 0 ? `${br(s.reg)} no registro` : '', x.antes > 0 ? `${br(x.antes)} antes do sistema` : ''].filter(Boolean).join(' + ');
+    return `<tr data-os="${x.os}" class="${s.sit === 'concl' ? 'concl' : ''} ${m ? 'marcada' : ''}">
+      <td><input type="checkbox" class="marca" ${m ? 'checked' : ''} aria-label="Marcar OS ${x.os}"></td>
+      <td style="white-space:nowrap">${esc(x.envio)}</td>
+      <td><b>${x.os}</b></td>
+      <td class="prod">${esc(x.fazenda || '—')}<small><b>${esc(x.trat || 'sem tratamento')}</b>${x.produtos.length ? ' · ' + esc(prodTxt(x.produtos)) : ''}</small></td>
+      <td class="num">${br(x.area)}</td>
+      <td class="num">${br(s.apl)}${det ? `<small>${det}</small>` : ''}</td>
+      <td class="num">${br(s.falta)}</td>
+      <td>${barra(s.pct)}</td>
+      <td><span class="tag ${s.sit}">${NOME_SIT[s.sit]}</span></td>
+      <td>${onde}</td>
+      <td class="acoes"><button class="btn peq" data-a="edita">Editar</button> <button class="btn peq perigo" data-a="tira" title="Tirar do acompanhamento">✕</button></td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="11" class="vazio">${OS.length ? 'Nenhuma OS com esse filtro.' : 'Nenhuma OS lançada ainda.'}</td></tr>`;
+  const va = vis.reduce((s, x) => s + x.area, 0), vp = vis.reduce((s, x) => s + Math.min(S.get(x.os).apl, x.area), 0);
+  $('#t-osTot').innerHTML = vis.length > 1 ? `<tr><td></td><td colspan="3">Total da lista</td><td class="num">${br(va)}</td><td class="num">${br(vp)}</td>
+    <td class="num">${br(vis.reduce((s, x) => s + S.get(x.os).falta, 0))}</td><td>${barra(va > 0 ? vp / va * 100 : 0)}</td><td colspan="3"></td></tr>` : '';
+  $('#marcaTodas').checked = vis.length > 0 && vis.every(x => marcadas.has(x.os));
+
+  /* aeronaves do plano */
+  const sa = $('#selAv'), avAtual = sa.value, p = objeto('planoVooUSL.v2');
+  const avs = p && Array.isArray(p.avioes) && p.avioes.length ? p.avioes.map(a => ({ id: a.id, nome: a.nome })) : [];
+  sa.innerHTML = avs.length ? avs.map(a => `<option value="${esc(a.id)}">${esc(a.nome)}</option>`).join('') : '<option value="">Avião 1</option>';
+  if (avs.some(a => a.id === avAtual)) sa.value = avAtual; else if (p && p.sel && avs.some(a => a.id === p.sel)) sa.value = p.sel;
+  sa.hidden = avs.length < 2;
+  pintaMarcadas();
+}
+function visiveis(S) {
+  const e = $('#f-envio').value, sit = $('#f-sit').value;
+  const b = $('#f-busca').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return OS.filter(x => {
+    const s = S.get(x.os).sit;
+    if (e && (x.envio || '(sem envio)') !== e) return false;
+    if (sit === 'faltando' ? s === 'concl' : sit && s !== sit) return false;
+    if (b) {
+      const t = [x.os, x.envio, x.fazenda, x.trat, prodTxt(x.produtos)].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (!t.includes(b)) return false;
+    }
+    return true;
+  });
+}
+function pintaMarcadas() {
+  const n = marcadas.size;
+  $('#nSel').textContent = n ? `${n} OS marcada${n > 1 ? 's' : ''}` : 'Marque as OS que vão para o plano de voo ou para o registro diário';
+  ['#bPlano', '#bReg', '#bDesmarca'].forEach(id => { $(id).disabled = !n; });
+}
+
+/* ---------- marcar, editar, tirar ---------- */
+$('#t-os').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-os]'); if (!tr) return;
+  const os = +tr.dataset.os, a = e.target.closest('[data-a]');
+  if (a && a.dataset.a === 'edita') return comecaEdicao(os);
+  if (a && a.dataset.a === 'tira') {
+    if (!confirm(`Tirar a OS ${os} do acompanhamento?\n\nNão mexe no Plano de voo nem no Registro diário. A versão anterior fica guardada em Alterações.`)) return;
+    OS = OS.filter(x => x.os !== os); marcadas.delete(os); grava(); pinta(); return;
+  }
+  if (e.target.classList.contains('marca')) {
+    if (e.target.checked) marcadas.add(os); else marcadas.delete(os);
+    tr.classList.toggle('marcada', e.target.checked); pintaMarcadas();
+    const vis = visiveis(new Map(OS.map(x => [x.os, situacao(x, aplicadoNoRegistro())])));
+    $('#marcaTodas').checked = vis.length > 0 && vis.every(x => marcadas.has(x.os));
+  }
+});
+$('#marcaTodas').onchange = e => {
+  const vis = visiveis(new Map(OS.map(x => [x.os, situacao(x, aplicadoNoRegistro())])));
+  vis.forEach(x => e.target.checked ? marcadas.add(x.os) : marcadas.delete(x.os));
+  pinta();
+};
+$('#bDesmarca').onclick = () => { marcadas.clear(); pinta(); };
+['#f-envio', '#f-sit'].forEach(id => $(id).onchange = pinta);
+$('#f-busca').oninput = pinta;
+
+/* ---------- mandar para o plano e para o registro ---------- */
+function aviso(html, ok = true) { const m = $('#mSel'); m.className = 'msg ' + (ok ? 'ok' : 'err'); m.innerHTML = html; }
+const listaOS = a => a.length ? a.slice(0, 12).join(', ') + (a.length > 12 ? ` e mais ${a.length - 12}` : '') : '';
+const botaoAba = (aba, txt) => ` <button class="btn peq" onclick="parent.USL.abreAba('${aba}')">${txt}</button>`;
+
+$('#bPlano').onclick = async () => {
+  const reg = aplicadoNoRegistro(), pl = noPlano();
+  const padrao = new Map(lista('planoVooUSL.padrao').map(o => [+o.os, o]));
+  const vai = [], concl = [], semCoord = [], ja = [];
+  let completou = false;
+  OS.filter(x => marcadas.has(x.os)).forEach(x => {
+    const s = situacao(x, reg);
+    if (s.sit === 'concl') return concl.push(x.os);
+    if (pl.has(x.os)) return ja.push(x.os);
+    if (!temCoord(x)) {
+      const p = padrao.get(x.os);
+      if (p && isFinite(p.lat) && isFinite(p.lon)) { x.lat = +p.lat; x.lon = +p.lon; completou = true; }
+      else return semCoord.push(x.os);
+    }
+    const nome = x.fazenda || ('OS ' + x.os);
+    vai.push({ os: x.os, fz: nome, cu: nome, ha: r2(s.falta), kml: x.area, lat: x.lat, lon: x.lon });
+  });
+  if (completou) grava();
+  let r = { novas: [], ja: [], av: '' };
+  if (vai.length) {
+    $('#bPlano').disabled = true; aviso('Mandando para o Plano de voo…');
+    try { r = JSON.parse(await parent.USL.paraPagina('plano', JSON.stringify(vai), $('#selAv').value)); }
+    catch (e) { console.error(e); aviso('Não consegui abrir o Plano de voo para incluir as OS. Tente de novo.', false); $('#bPlano').disabled = false; return; }
+  }
+  const p = [];
+  if (r.novas.length) p.push(`Incluídas no Plano de voo${r.av ? ' (' + esc(r.av) + ')' : ''}, com a área que falta: OS ${listaOS(r.novas)}.`);
+  const jaTodas = ja.concat(r.ja);
+  if (jaTodas.length) p.push(`Já estavam no plano: OS ${listaOS(jaTodas)}.`);
+  if (concl.length) p.push(`Concluídas, não foram: OS ${listaOS(concl)}.`);
+  if (semCoord.length) p.push(`Sem coordenada, não foram: OS ${listaOS(semCoord)}. Anexe o PDF dessas OS em “Adicionar OS” ou clique em Editar e digite a latitude e a longitude.`);
+  aviso(p.join('<br>') + (r.novas.length ? botaoAba('plano', 'Abrir o Plano de voo') : ''), !!r.novas.length && !semCoord.length);
+  if (r.novas.length) marcadas.clear();
+  pinta();
+};
+
+$('#bReg').onclick = async () => {
+  const reg = aplicadoNoRegistro(), rg = noRegistro();
+  const vai = [], concl = [], ja = [];
+  OS.filter(x => marcadas.has(x.os)).forEach(x => {
+    if (rg.has(x.os)) return ja.push(x.os);
+    if (situacao(x, reg).sit === 'concl') return concl.push(x.os);
+    vai.push({ os: x.os, nome: x.fazenda || ('OS ' + x.os), area: x.area, trat: x.trat, produtos: x.produtos.filter(p => p.dose != null && isFinite(p.dose)) });
+  });
+  let r = { novas: [], ja: [] };
+  if (vai.length) {
+    $('#bReg').disabled = true; aviso('Mandando para o Registro diário…');
+    try { r = JSON.parse(await parent.USL.paraPagina('registro', JSON.stringify(vai))); }
+    catch (e) { console.error(e); aviso('Não consegui abrir o Registro diário para incluir as OS. Tente de novo.', false); $('#bReg').disabled = false; return; }
+  }
+  const p = [];
+  if (r.novas.length) p.push(`Incluídas no cadastro do Registro diário: OS ${listaOS(r.novas)}. Já aparecem para escolher quando você lançar o dia.`);
+  const jaTodas = ja.concat(r.ja);
+  if (jaTodas.length) p.push(`Já estavam no Registro diário: OS ${listaOS(jaTodas)}.`);
+  if (concl.length) p.push(`Concluídas, não foram: OS ${listaOS(concl)}.`);
+  aviso(p.join('<br>') + (r.novas.length ? botaoAba('registro', 'Abrir o Registro diário') : ''), !!r.novas.length || !!jaTodas.length);
+  if (r.novas.length) marcadas.clear();
+  pinta();
+};
+
+/* ---------- digitar / editar uma OS ---------- */
+const campos = ['os', 'envio', 'faz', 'trat', 'area', 'antes', 'prod', 'lat', 'lon'];
+function limpaForm() {
+  campos.forEach(c => { $('#m-' + c).value = ''; });
+  $('#m-os').readOnly = false; editando = null;
+  $('#formTitulo').textContent = 'Digitar uma OS'; $('#bSalva').textContent = 'Adicionar OS'; $('#bCancela').hidden = true;
+  $('#m-envio').value = $('#a-envio').value;
+}
+function comecaEdicao(os) {
+  const x = OS.find(o => o.os === os); if (!x) return;
+  editando = os;
+  const v = { os: x.os, envio: x.envio, faz: x.fazenda, trat: x.trat, area: br(x.area), antes: x.antes ? br(x.antes) : '',
+    prod: prodTxt(x.produtos), lat: temCoord(x) ? x.lat : '', lon: temCoord(x) ? x.lon : '' };
+  campos.forEach(c => { $('#m-' + c).value = v[c]; });
+  $('#m-os').readOnly = true;
+  $('#formTitulo').textContent = 'Editando a OS ' + os; $('#bSalva').textContent = 'Salvar alterações'; $('#bCancela').hidden = false;
+  $('#mForm').textContent = '';
+  $('#cxAdd').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('#m-faz').focus({ preventScroll: true });
+}
+$('#bCancela').onclick = () => { limpaForm(); $('#mForm').textContent = ''; };
+$('#bSalva').onclick = () => {
+  const f = t => { $('#mForm').textContent = t; $('#mForm').style.color = 'var(--err)'; };
+  const os = parseInt($('#m-os').value, 10), area = num($('#m-area').value), antes = num($('#m-antes').value) || 0;
+  const lat = num($('#m-lat').value), lon = num($('#m-lon').value);
+  if (!isFinite(os)) return f('Informe o número da OS.');
+  if (!isFinite(area) || area <= 0) return f('Informe a área do KML.');
+  if (antes < 0) return f('O aplicado antes do sistema não pode ser negativo.');
+  const algumaCoord = $('#m-lat').value.trim() || $('#m-lon').value.trim();
+  if (algumaCoord && (!isFinite(lat) || !isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180))
+    return f('Latitude e longitude precisam ser números válidos, com sinal negativo (ex.: -22.94 e -49.76).');
+  if (editando === null && OS.some(x => x.os === os)) return f(`A OS ${os} já está na lista. Use o botão Editar dela.`);
+  const novo = { os, envio: $('#m-envio').value.trim(), fazenda: $('#m-faz').value.trim(), trat: $('#m-trat').value.trim(),
+    area: r2(area), antes: r2(antes), produtos: prodDeTexto($('#m-prod').value) };
+  if (algumaCoord) { novo.lat = lat; novo.lon = lon; }
+  if (editando !== null) { const i = OS.findIndex(x => x.os === editando); if (i >= 0) OS[i] = novo; else OS.push(novo); }
+  else OS.push(novo);
+  grava(); pinta();
+  const t = editando !== null ? `OS ${os} salva.` : `OS ${os} adicionada.`;
+  limpaForm(); $('#mForm').textContent = t; $('#mForm').style.color = 'var(--ok)';
+};
+
+/* ---------- importar planilha ou linhas coladas ---------- */
+function resultado(linhas) { $('#a-res').innerHTML = linhas.map(([c, t]) => `<div class="${c}">${t}</div>`).join(''); }
+const semAcento = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+function colunas(cab) {
+  const h = cab.map(semAcento), acha = re => h.findIndex(x => re.test(x));
+  return { envio: acha(/^envio/), os: acha(/^o\.?s\.?$|^ordem/), faz: acha(/fazenda/), trat: acha(/tratamento/),
+    area: acha(/area/), aplic: acha(/aplicado/), prod: acha(/produto/) };
+}
+/* recebe as linhas da planilha (listas de células) e devolve as OS que achou */
+function linhasParaOS(rows) {
+  let c = null, ini = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const h = rows[i].map(semAcento);
+    if (h.some(x => /^o\.?s\.?$/.test(x)) && h.some(x => /fazenda/.test(x))) { c = colunas(rows[i]); ini = i + 1; break; }
+  }
+  if (!c) { /* sem cabeçalho: ordem das colunas da planilha (A até K) ou só as 7 que importam */
+    const n = Math.max(0, ...rows.map(r => r.length));
+    c = n >= 11 ? { envio: 0, os: 1, faz: 2, trat: 3, area: 4, aplic: 5, prod: 10 }
+      : n >= 5 ? { envio: 0, os: 1, faz: 2, trat: 3, area: 4, aplic: 5, prod: 6 } : null;
+    if (!c) return null;
+  }
+  const out = [];
+  for (const r of rows.slice(ini)) {
+    const os = parseInt(String(r[c.os] ?? '').replace(/\D/g, ''), 10), area = num(r[c.area]);
+    if (!isFinite(os) || !isFinite(area) || area <= 0) continue;
+    const g = k => c[k] >= 0 ? String(r[c[k]] ?? '').trim() : '';
+    out.push({ os, envio: g('envio'), fazenda: g('faz'), trat: g('trat'), area: r2(area),
+      aplic: c.aplic >= 0 ? (num(r[c.aplic]) || 0) : null, produtos: c.prod >= 0 ? prodDeTexto(r[c.prod]) : null });
+  }
+  return out;
+}
+function juntaPlanilha(itens) {
+  const reg = aplicadoNoRegistro(), novas = [], mud = [], iguais = [];
+  const envioPadrao = $('#a-envio').value.trim();
+  itens.forEach(it => {
+    const antes = it.aplic == null ? null : r2(Math.max(0, it.aplic - (reg.get(it.os) || 0)));
+    const x = OS.find(o => o.os === it.os);
+    if (!x) {
+      OS.push({ os: it.os, envio: it.envio || envioPadrao, fazenda: it.fazenda, trat: it.trat, area: it.area,
+        antes: antes || 0, produtos: it.produtos || [] });
+      return novas.push(it.os);
+    }
+    const antigo = JSON.stringify(x);
+    if (it.envio) x.envio = it.envio;
+    if (it.fazenda) x.fazenda = it.fazenda;
+    if (it.trat) x.trat = it.trat;
+    x.area = it.area;
+    if (antes != null) x.antes = antes;
+    if (it.produtos && it.produtos.length) x.produtos = it.produtos;
+    (JSON.stringify(x) === antigo ? iguais : mud).push(it.os);
+  });
+  if (novas.length || mud.length) { grava(); pinta(); }
+  const l = [['ok', `${itens.length} OS lidas.`]];
+  if (novas.length) l.push(['ok', `Novas: OS ${listaOS(novas)}.`]);
+  if (mud.length) l.push(['av', `Atualizadas: OS ${listaOS(mud)}.`]);
+  if (iguais.length) l.push(['', `Sem mudança: OS ${listaOS(iguais)}.`]);
+  const dup = OS.filter(x => !temCoord(x)).length;
+  if (dup) l.push(['av', `${dup} OS ainda sem coordenada. Para mandar essas para o Plano de voo, anexe o PDF delas aqui.`]);
+  resultado(l);
+}
+let xlsxPronto = null;
+function carregaScript(src) { return new Promise((ok, err) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => err(new Error('falha ao carregar ' + src)); document.head.appendChild(s); }); }
+$('#a-xlsx').onchange = async e => {
+  const arq = e.target.files[0]; e.target.value = ''; if (!arq) return;
+  resultado([['', 'Lendo a planilha…']]);
+  try {
+    if (!xlsxPronto) xlsxPronto = carregaScript('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js').catch(er => { xlsxPronto = null; throw er; });
+    await xlsxPronto;
+    const wb = XLSX.read(await arq.arrayBuffer());
+    const nome = wb.SheetNames.find(n => /acompanhamento/i.test(n)) || wb.SheetNames[0];
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: '' });
+    const itens = linhasParaOS(rows);
+    if (!itens || !itens.length) return resultado([['er', `Não achei OS na aba “${esc(nome)}”. Ela precisa ter as colunas OS, Fazenda e Área.`]]);
+    juntaPlanilha(itens);
+  } catch (er) {
+    console.error(er);
+    resultado([['er', /carregar/.test(er.message) ? 'Sem internet para ler a planilha.' : 'Não consegui ler esta planilha.']]);
+  }
+};
+$('#bCola').onclick = () => {
+  const t = $('#a-cola').value;
+  if (!t.trim()) return resultado([['er', 'Cole as linhas da planilha primeiro.']]);
+  const itens = linhasParaOS(t.split(/\r?\n/).filter(l => l.trim()).map(l => l.split('\t')));
+  if (!itens || !itens.length) return resultado([['er', 'Não achei OS nas linhas coladas. Copie direto do Excel, das colunas Envio até Produtos.']]);
+  juntaPlanilha(itens); $('#a-cola').value = '';
+};
+
+/* ---------- PDF das OS ---------- */
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let pdfPronto = null;
+function garantePdf() {
+  if (!pdfPronto) pdfPronto = carregaScript(PDFJS + 'pdf.min.js')
+    .then(() => { pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; return pdfjsLib; })
+    .catch(e => { pdfPronto = null; throw e; });
+  return pdfPronto;
+}
+function nomeBonito(s) {
+  s = s.trim().replace(/\s+/g, ' ');
+  if (s !== s.toUpperCase()) return s;
+  return s.toLowerCase().split(' ').map(w => /^(i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i.test(w) ? w.toUpperCase()
+    : /^(de|da|do|das|dos|e)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+function lePdfTexto(t) {
+  const os = (t.match(/Ordem\s*de\s*Servi[çc]o:?\s*(\d{3,6})/i) || [])[1];
+  const kml = (t.match(/[ÁA]rea\s*total\s*do\s*KML:?\s*([\d.]+,\d+)/i) || [])[1];
+  const areaTotal = (t.match(/[ÁA]rea Total:\s*([\d.]+,\d+)\s*ha/) || [])[1];
+  const trat = ((t.match(/T[íi]tulo:\s*Mapa de O\.?S\.?\s*(.+?)\s+Doc\./i) || [])[1] || '').trim();
+  const co = t.match(/Lon:?\s*(-?\d+[.,]\d+)\s*\/+\s*Lat:?\s*(-?\d+[.,]\d+)/i);
+  let zt = t; const a = t.search(/Zonas\s+[ÁA]rea \(ha\)/i);
+  if (a >= 0) { zt = t.slice(a); const b = zt.search(/Rodovia|Legenda/i); if (b > 0) zt = zt.slice(0, b); }
+  const zonas = []; const re = /(\d{1,4})\s+-\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9.'\s]*?)\s+(\d{1,3}(?:\.\d{3})*,\d{2})/g; let m;
+  while ((m = re.exec(zt))) { const n = nomeBonito(m[2]); if (!zonas.includes(n)) zonas.push(n); }
+  const produtos = [];
+  const pa = t.search(/TRATAMENTO\s+\d+\s*-/i);
+  if (pa >= 0) {
+    let seg = t.slice(pa); const pb = seg.search(/CODIGO|RESUMO DE INSUMOS/i); if (pb > 0) seg = seg.slice(0, pb);
+    seg = seg.replace(/TRATAMENTO\s+\d+\s*-\s*[\d.,]+\s*HA\s+DOSE\s+TOTAL/gi, ' ');
+    const rp = /([A-Za-zÀ-ÿ0-9(][^\n]*?)\s+(\d+(?:\.\d{3})*,\d+)\s*(L|kg|g|mL)\/ha\s+\d+(?:\.\d{3})*,\d+\s*(?:L|kg|g|mL)\b/g; let mp;
+    while ((mp = rp.exec(seg))) { const nome = mp[1].trim().replace(/\s+/g, ' '); if (!produtos.some(p => p.nome === nome)) produtos.push({ nome, dose: num(mp[2]), un: mp[3] }); }
+  }
+  const lat = co ? num(co[2].replace(',', '.')) : NaN, lon = co ? num(co[1].replace(',', '.')) : NaN;
+  return { os: os ? parseInt(os, 10) : null, area: kml ? num(kml) : areaTotal ? num(areaTotal) : null, semKml: !kml,
+    trat: nomeBonito(trat), fazenda: zonas.join(' + '), produtos, lat, lon };
+}
+$('#a-pdf').onchange = async e => {
+  const arqs = [...e.target.files].filter(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'); e.target.value = '';
+  if (!arqs.length) return;
+  resultado([['', `Lendo ${arqs.length} PDF${arqs.length > 1 ? 's' : ''}…`]]);
+  const l = []; let mudou = false;
+  let lib;
+  try { lib = await garantePdf(); } catch (er) { return resultado([['er', 'Sem internet para ler o PDF.']]); }
+  for (const arq of arqs) {
+    try {
+      const d = await lib.getDocument({ data: new Uint8Array(await arq.arrayBuffer()) }).promise;
+      let t = ''; for (let i = 1; i <= d.numPages; i++) { const c = await (await d.getPage(i)).getTextContent(); t += c.items.map(x => x.str).join(' ') + '\n'; }
+      const r = lePdfTexto(t);
+      if (!r.os) { l.push(['er', `${esc(arq.name)}: não achei o número da OS.`]); continue; }
+      const coord = isFinite(r.lat) && isFinite(r.lon);
+      const x = OS.find(o => o.os === r.os);
+      if (x) {
+        const fez = [];
+        if (coord && !temCoord(x)) { x.lat = r.lat; x.lon = r.lon; fez.push('coordenada'); }
+        if (!x.fazenda && r.fazenda) { x.fazenda = r.fazenda; fez.push('fazenda'); }
+        if (!x.trat && r.trat) { x.trat = r.trat; fez.push('tratamento'); }
+        if (!x.produtos.length && r.produtos.length) { x.produtos = r.produtos; fez.push('produtos'); }
+        if (!(x.area > 0) && r.area) { x.area = r.area; fez.push('área'); }
+        if (fez.length) mudou = true;
+        l.push([fez.length ? 'ok' : '', `OS ${r.os}: já estava na lista${fez.length ? '; completei ' + fez.join(', ') : ', nada a completar'}.`]);
+        continue;
+      }
+      if (!r.area) { l.push(['er', `OS ${r.os}: não achei a área do KML.`]); continue; }
+      const novo = { os: r.os, envio: $('#a-envio').value.trim(), fazenda: r.fazenda || '(fazenda não identificada)', trat: r.trat,
+        area: r2(r.area), antes: 0, produtos: r.produtos };
+      if (coord) { novo.lat = r.lat; novo.lon = r.lon; }
+      OS.push(novo); mudou = true;
+      l.push([coord ? 'ok' : 'av', `OS ${r.os} · ${esc(novo.fazenda)} · ${br(novo.area)} ha${r.semKml ? ' (sem KML no PDF, usei a Área Total)' : ''}${coord ? '' : ' · sem coordenada'}.`]);
+    } catch (er) { console.error(er); l.push(['er', `${esc(arq.name)}: não consegui ler este PDF.`]); }
+  }
+  if (mudou) { grava(); pinta(); }
+  resultado(l);
+};
+
+/* envio sugerido para as OS novas: o do dia */
+(() => { const d = new Date(); $('#a-envio').value = `Envio ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; })();
+$('#a-envio').oninput = () => { if (editando === null) $('#m-envio').value = $('#a-envio').value; };
+
+/* o painel chama ao voltar para esta aba: relê o que as outras páginas gravaram */
+window.uslAtualizaDeFora = () => { le(); pinta(); };
+le(); limpaForm(); pinta();
+</script>
+</body>
+</html>

@@ -4,11 +4,11 @@ O sistema tem três partes:
 
 | Parte | Para quê | Onde |
 |---|---|---|
-| **Páginas** (`index.html`, `plano-voo.html`, `registro-diario.html`) | O que as pessoas abrem no navegador | GitHub (hospedagem grátis pelo GitHub Pages) |
+| **Páginas** (`index.html`, `acompanhamento.html`, `plano-voo.html`, `registro-diario.html`) | O que as pessoas abrem no navegador | GitHub (hospedagem grátis pelo GitHub Pages) |
 | **Login e banco de dados** | Contas, aprovação, dados compartilhados e histórico de alterações | Firebase (Google, plano grátis) |
 | **Histórico do código** | Cada mudança nas páginas fica guardada | GitHub (commits) |
 
-Tudo o que alguém altera no plano de voo ou no registro diário é salvo na nuvem com o nome de quem alterou.
+Tudo o que alguém altera no acompanhamento, no plano de voo ou no registro diário é salvo na nuvem com o nome de quem alterou.
 A aba **Alterações** mostra esse histórico, e um administrador pode voltar a qualquer versão anterior.
 
 ---
@@ -65,7 +65,20 @@ Os HTML antigos guardavam tudo só no navegador do computador onde foram usados.
 As listas padrão de OS, fazendas e receita também vêm nesse arquivo. Elas ficam só no banco de dados,
 protegidas pelo login, e não aparecem no código do GitHub.
 
-## 5. Dia a dia
+## 5. Do acompanhamento ao plano de voo e ao registro
+
+1. **Acompanhamento:** lance as OS de cada envio. Dá para carregar a planilha de acompanhamento (.xlsx),
+   colar linhas do Excel, anexar os PDFs das OS ou digitar uma por uma. O PDF traz também a coordenada,
+   que o plano de voo precisa. O aplicado de cada OS é calculado sozinho: o que já tinha sido aplicado
+   antes do sistema mais o que foi lançado no Registro diário.
+2. Marque as OS e clique em **Mandar para o Plano de voo** (entram com a área que falta) ou
+   **Mandar para o Registro diário** (entram no cadastro de OS, com tratamento e produtos).
+3. **Registro diário:** escolha a data no topo. Um dia já salvo abre para editar. Ao escolher a OS,
+   a área já vem preenchida com o que falta.
+4. **Plano de voo:** depois de lançar o dia, clique em **Tirar do plano o que já foi aplicado**.
+   A OS concluída sai e a OS começada fica só com o que falta. Depois baixe a imagem nova.
+
+## 6. Dia a dia
 
 - **Novas pessoas:** criam a conta no site; você recebe um aviso e aprova em **Usuários**.
 - **Tirar acesso:** em **Usuários**, clique em **Bloquear**. O acesso sai na hora.
@@ -77,7 +90,7 @@ protegidas pelo login, e não aparecem no código do GitHub.
   O indicador no topo mostra “Salvo às …” ou “aguardando conexão”.
 - **Cópia de segurança:** em **Alterações › Baixar cópia de tudo (.json)**.
 
-## 6. Mudanças no código
+## 7. Mudanças no código
 
 Ao alterar alguma página, grave a mudança no GitHub:
 

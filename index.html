@@ -83,6 +83,7 @@ table.lista td small{display:block;color:var(--dim);font-size:11.5px;margin-top:
 .tag.bloqueado{background:#3d1f1b;color:#ffb1a8}
 .tag.plano{background:#3d3317;color:var(--ac)}
 .tag.registro{background:#1d3040;color:#8fd0ff}
+.tag.acomp{background:#1f3b2a;color:var(--ok)}
 .vazio{color:var(--dim);padding:18px 12px;text-align:center;font-size:13px}
 #avisos{position:fixed;right:14px;bottom:14px;z-index:50;display:flex;flex-direction:column;gap:8px;max-width:370px;width:calc(100% - 28px)}
 .aviso{background:#22342a;border:1px solid var(--line2);border-radius:10px;padding:11px 13px;font-size:13px;line-height:1.45;
@@ -139,6 +140,7 @@ table.lista td small{display:block;color:var(--dim);font-size:11.5px;margin-top:
   <header>
     <div class="marca">Aplicação Aérea<small>Usina São Luiz</small></div>
     <nav id="nav">
+      <button data-aba="acomp">Acompanhamento</button>
       <button data-aba="plano">Plano de voo</button>
       <button data-aba="registro">Registro diário</button>
       <button data-aba="alteracoes">Alterações</button>
@@ -150,9 +152,10 @@ table.lista td small{display:block;color:var(--dim);font-size:11.5px;margin-top:
   <main id="area">
     <section class="painel" id="p-alteracoes" hidden>
       <h2>Alterações</h2>
-      <p class="sub">Cada vez que alguém salva o plano de voo ou o registro diário fica gravado aqui: quem, quando e o que mudou.</p>
+      <p class="sub">Cada vez que alguém salva o acompanhamento, o plano de voo ou o registro diário fica gravado aqui: quem, quando e o que mudou.
+        Para ver e mexer nos dados atualizados, use as abas Acompanhamento, Plano de voo e Registro diário: elas sempre abrem com a última versão salva por todos.</p>
       <div class="barra">
-        <select id="h-filtro"><option value="">Tudo</option><option value="plano">Plano de voo</option><option value="registro">Registro diário</option></select>
+        <select id="h-filtro"><option value="">Tudo</option><option value="acomp">Acompanhamento</option><option value="plano">Plano de voo</option><option value="registro">Registro diário</option></select>
         <button class="btn peq" id="h-atualizar" type="button">Atualizar</button>
         <span style="flex:1"></span>
         <button class="btn peq" id="h-exportar" type="button">Baixar cópia de tudo (.json)</button>
@@ -213,18 +216,20 @@ const dataBR = iso => { const p = String(iso || '').split('-'); return p.length 
 
 /* chaves que as páginas gravam; só estas vão para a nuvem */
 const CHAVES = ['planoVooUSL.v2', 'planoVooUSL.v1', 'planoVooUSL.padrao',
-  'usl_fungicida_sessions', 'usl_fungicida_farms', 'usl_fungicida_config', 'usl_fungicida_padrao', 'usl_fungicida_receita'];
+  'usl_fungicida_sessions', 'usl_fungicida_farms', 'usl_fungicida_config', 'usl_fungicida_padrao', 'usl_fungicida_receita',
+  'usl_acomp'];
 const NOME = {
+  'usl_acomp': 'Acompanhamento geral',
   'planoVooUSL.v2': 'Plano de voo', 'planoVooUSL.v1': 'Plano de voo (versão antiga)', 'planoVooUSL.padrao': 'Plano de voo — OS padrão',
   'usl_fungicida_sessions': 'Registro diário — dias', 'usl_fungicida_farms': 'Registro diário — cadastro de OS',
   'usl_fungicida_config': 'Registro diário — campanha', 'usl_fungicida_padrao': 'Registro diário — OS padrão',
   'usl_fungicida_receita': 'Registro diário — receita padrão'
 };
 /* listas que são juntadas item a item quando duas pessoas salvam ao mesmo tempo */
-const MESCLA = { 'usl_fungicida_sessions': 'data', 'usl_fungicida_farms': 'os' };
-const PAGINA = { plano: 'plano-voo.html', registro: 'registro-diario.html' };
-const TITULO = { plano: 'Plano de voo', registro: 'Registro diário' };
-const paginaDe = k => k.startsWith('planoVooUSL') ? 'plano' : 'registro';
+const MESCLA = { 'usl_fungicida_sessions': 'data', 'usl_fungicida_farms': 'os', 'usl_acomp': 'os' };
+const PAGINA = { acomp: 'acompanhamento.html', plano: 'plano-voo.html', registro: 'registro-diario.html' };
+const TITULO = { acomp: 'Acompanhamento', plano: 'Plano de voo', registro: 'Registro diário' };
+const paginaDe = k => k === 'usl_acomp' ? 'acomp' : k.startsWith('planoVooUSL') ? 'plano' : 'registro';
 const chavesDe = pg => CHAVES.filter(k => paginaDe(k) === pg);
 
 const TELAS = ['#t-carregando', '#t-config', '#t-login', '#t-aguardando', '#app'];
@@ -379,8 +384,8 @@ async function entrou(user) {
   if (eu.admin) escutaUsuarios();
   mostra('#app');
   const pedida = decodeURIComponent(location.hash.slice(1));
-  const inicial = pedida === PAGINA.registro ? 'registro' : pedida === PAGINA.plano ? 'plano' : (LS.getItem('__usl_aba') || 'plano');
-  abre(['plano', 'registro', 'alteracoes', 'usuarios'].includes(inicial) && (inicial !== 'usuarios' || eu.admin) ? inicial : 'plano');
+  const inicial = Object.keys(PAGINA).find(a => PAGINA[a] === pedida) || LS.getItem('__usl_aba') || 'acomp';
+  abre(['acomp', 'plano', 'registro', 'alteracoes', 'usuarios'].includes(inicial) && (inicial !== 'usuarios' || eu.admin) ? inicial : 'acomp');
   if (Object.keys(pend).length) enviaTudo();
 }
 
@@ -407,17 +412,36 @@ $('#nav').addEventListener('click', e => { const b = e.target.closest('button[da
 function abre(aba) {
   abaAtual = aba; LS.setItem('__usl_aba', aba);
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.aba === aba));
-  if (PAGINA[aba] && !frames[aba]) {
-    chavesDe(aba).forEach(k => { if (!pend[k]) base[k] = LS.getItem(k); });
-    const f = document.createElement('iframe');
-    f.src = PAGINA[aba]; f.title = TITULO[aba];
-    $('#area').appendChild(f); frames[aba] = f;
-  }
+  if (PAGINA[aba]) { if (!frames[aba]) criaFrame(aba); else atualizaFrame(aba); }
   Object.entries(frames).forEach(([k, f]) => f.classList.toggle('fora', k !== aba));
   $('#p-alteracoes').hidden = aba !== 'alteracoes';
   $('#p-usuarios').hidden = aba !== 'usuarios';
   if (aba === 'alteracoes') carregaHistorico();
   if (aba === 'usuarios') renderUsuarios();
+}
+function criaFrame(pg) {
+  chavesDe(pg).forEach(k => { if (!pend[k]) base[k] = LS.getItem(k); });
+  const f = document.createElement('iframe');
+  f.src = PAGINA[pg]; f.title = TITULO[pg];
+  if (pg !== abaAtual) f.classList.add('fora');
+  $('#area').appendChild(f); frames[pg] = f;
+  return f;
+}
+/* ao voltar para uma aba já aberta, a página relê o que as outras gravaram
+   (o acompanhamento manda OS para o plano e o registro; o registro muda o aplicado) */
+function atualizaFrame(pg) {
+  chavesDe(pg).forEach(k => { if (!pend[k] && !voando[k]) base[k] = LS.getItem(k); });
+  try { const w = frames[pg].contentWindow; if (w && typeof w.uslAtualizaDeFora === 'function') w.uslAtualizaDeFora(); }
+  catch (e) { console.error(e); }
+}
+/* abre a página (escondida, se for preciso) e espera ela ficar pronta */
+async function paginaPronta(pg) {
+  const f = frames[pg] || criaFrame(pg);
+  for (let i = 0; i < 400; i++) {
+    try { if (f.contentWindow && typeof f.contentWindow.uslRecebeOS === 'function') return f.contentWindow; } catch (e) {}
+    await new Promise(r => setTimeout(r, 100));
+  }
+  throw new Error('a página ' + PAGINA[pg] + ' não carregou');
 }
 async function recarrega(pg) {
   if (!frames[pg]) return;
@@ -440,6 +464,13 @@ function salvaPend() { if (eu) try { LS.setItem(pendKey(), JSON.stringify(pend))
 
 /* chamado pelo script do começo de cada página a cada gravação */
 window.USL = {
+  /* o acompanhamento entrega OS ao plano de voo ou ao registro diário (lista em JSON) */
+  async paraPagina(pg, json, extra) {
+    if (!eu || !['plano', 'registro'].includes(pg)) throw new Error('página inválida');
+    const w = await paginaPronta(pg);
+    return w.uslRecebeOS(String(json), extra == null ? '' : String(extra));
+  },
+  abreAba(aba) { if (PAGINA[aba]) abre(aba); },
   alterou(k, v) {
     if (!eu || !CHAVES.includes(k) || v == null) return;
     const antes = pend[k] ? pend[k].base : voando[k] ? voando[k].valor : (k in base ? base[k] : null);

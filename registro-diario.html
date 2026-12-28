@@ -539,7 +539,7 @@ function buildFarmSelect(){
     FARMS.map((f,i)=>`<option value="${i}">OS ${f.os} · ${f.nome} (${fmt(f.area)} ha KML)</option>`).join('');
 }
 document.getElementById('f-fazendaSelect').addEventListener('change', e=>{
-  const i=e.target.value; document.getElementById('f-fazendaArea').value = i!=='' ? FARMS[i].area : '';
+  const i=e.target.value; document.getElementById('f-fazendaArea').value = i!=='' ? faltaUSL(FARMS[i]) : '';
 });
 
 function addFazenda(){
@@ -675,7 +675,8 @@ function render(){
   document.getElementById('v-aeroEmpty').style.display = today.aeronaves.length? 'none':'block';
   document.getElementById('v-aeroCount').textContent = `${today.aeronaves.length} lançamento${today.aeronaves.length===1?'':'s'}`;
 
-  const totalAcum = sessions.reduce((s,d)=>s+(d.areaTotal||0),0);
+  const ANTES_T = antesUSL();
+  const totalAcum = sessions.reduce((s,d)=>s+(d.areaTotal||0),0) + FARMS.reduce((s,f)=>s+(ANTES_T.get(+f.os)||0),0);
   const diasOp = sessions.length;
   document.getElementById('v-acumCampanha').textContent = fmt(totalAcum,1)+' ha';
   document.getElementById('v-diasOp').textContent = diasOp;
@@ -737,9 +738,23 @@ function renderProdutosOS(){
   if(!FARMS.length) html = '<div class="empty-hint">Nenhuma OS cadastrada.</div>';
   box.innerHTML = html;
 }
+/* área aplicada antes do sistema, lançada no Acompanhamento geral (chave usl_acomp) */
+function antesUSL(){
+  const m = new Map();
+  try{ const v = JSON.parse(localStorage.getItem('usl_acomp')||'[]'); if(Array.isArray(v)) v.forEach(x=>{ if(+x.antes>0) m.set(+x.os, +x.antes); }); }catch(e){}
+  return m;
+}
+/* o que ainda falta aplicar na OS: KML − (antes do sistema + outros dias + o já lançado hoje) */
+function faltaUSL(f){
+  const outros = sessions.reduce((s,d)=> d.data===today.data ? s : s+(d.fazendas||[]).filter(x=>+x.os===+f.os).reduce((a,x)=>a+x.area,0), 0);
+  const hoje = today.fazendas.filter(x=>+x.os===+f.os).reduce((a,x)=>a+x.area,0);
+  const falta = Math.round((f.area - (antesUSL().get(+f.os)||0) - outros - hoje)*100)/100;
+  return falta > 0.005 ? falta : f.area;
+}
 function renderOSProgress(){
   const body = document.getElementById('v-osProgressBody');
   if(!body) return;
+  const ANTES = antesUSL();
   const rows = FARMS.map(f=>{
     const todayMatch = today.fazendas.filter(x=>x.os===f.os).reduce((s2,x)=>s2+x.area,0);
     // sum from every OTHER saved day (today's saved snapshot, if any, is replaced by the live `today` state)
@@ -748,7 +763,7 @@ function renderOSProgress(){
       const match = (d.fazendas||[]).filter(x=>x.os===f.os).reduce((s2,x)=>s2+x.area,0);
       return s+match;
     },0);
-    const done = doneOtherDays + todayMatch;
+    const done = (ANTES.get(+f.os)||0) + doneOtherDays + todayMatch;
     const restante = Math.max(f.area - done, 0);
     const pct = f.area>0 ? Math.min(done/f.area*100,100) : 0;
     return {f, done, restante, pct};
@@ -1114,6 +1129,33 @@ async function init(){
   loadIfExists();
   render();
 }
+/* ---------- ligação com o painel e o Acompanhamento geral ---------- */
+function releArmazenamento(){
+  try{ const fr = localStorage.getItem('usl_fungicida_farms'); if(fr){ const arr = JSON.parse(fr); if(Array.isArray(arr)) FARMS = arr; } }catch(e){}
+  try{ const c = localStorage.getItem('usl_fungicida_config'); if(c) config={...config, ...JSON.parse(c)}; }catch(e){}
+  try{ const s = localStorage.getItem('usl_fungicida_sessions'); if(s){ const v = JSON.parse(s); if(Array.isArray(v)) sessions = v; } }catch(e){}
+}
+/* o painel chama ao voltar para esta aba: o dia que está sendo digitado (ainda não salvo) continua na tela */
+window.uslAtualizaDeFora = ()=>{
+  const antes = JSON.stringify(FARMS);
+  releArmazenamento();
+  if(JSON.stringify(FARMS) !== antes){ buildFarmSelect(); renderOSCad(); }
+  render();
+};
+/* o Acompanhamento manda OS para o cadastro deste registro */
+window.uslRecebeOS = (json)=>{
+  releArmazenamento();
+  const novas=[], ja=[];
+  JSON.parse(json).forEach(x=>{
+    const os = +x.os; if(!isFinite(os)) return;
+    if(FARMS.some(f=>+f.os===os)){ ja.push(os); return; }
+    FARMS.push({os, nome:String(x.nome||('OS '+os)), area:+x.area||0, trat:String(x.trat||''),
+      produtos:(Array.isArray(x.produtos)?x.produtos:[]).map(p=>({nome:String(p.nome), dose:+p.dose, un:String(p.un||'')}))});
+    novas.push(os);
+  });
+  if(novas.length){ afterFarmsChange(); showToast(novas.length+' OS chegaram do Acompanhamento.'); }
+  return JSON.stringify({novas, ja});
+};
 init();
 </script>
 </body>
